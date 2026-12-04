@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type MutableRefObject,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Camera,
   Check,
@@ -215,7 +216,11 @@ export function Rules3DExperience({
   initialSlideId?: string;
   initialStep?: string;
 }) {
-  const initialLoc = resolveRuleLocation(initialSlideId, initialStep);
+  const searchParams = useSearchParams();
+  const initialLoc = resolveRuleLocation(
+    initialSlideId ?? searchParams.get("s") ?? undefined,
+    initialStep ?? searchParams.get("p") ?? undefined
+  );
   const [chapterId, setChapterId] = useState<ComicChapterId>(initialLoc.chapterId);
   const [slideIndex, setSlideIndex] = useState(initialLoc.slideIndex);
   const [replayTrigger, setReplayTrigger] = useState(0);

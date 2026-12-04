@@ -8,20 +8,7 @@ export const metadata: Metadata = {
     "Web3D 沉浸式讲解棒球核心规则：实时 3D 球场实景运镜演绎、好坏球指示灯与互动引导。",
 };
 
-async function RulesExperienceWithParams({
-  searchParams,
-}: {
-  searchParams: Promise<{ s?: string; p?: string }>;
-}) {
-  const { s, p } = await searchParams;
-  return <Rules3DExperience initialSlideId={s} initialStep={p} />;
-}
-
-export default function RulesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ s?: string; p?: string }>;
-}) {
+export default function RulesPage() {
   return (
     <div
       className="min-h-[calc(100vh-4rem)] bg-[#FAF8F5]"
@@ -32,7 +19,7 @@ export default function RulesPage({
       }}
     >
       <Suspense fallback={<div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-5 sm:py-4" />}>
-        <RulesExperienceWithParams searchParams={searchParams} />
+        <Rules3DExperience />
       </Suspense>
     </div>
   );

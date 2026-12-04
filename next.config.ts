@@ -1,10 +1,20 @@
 import type { NextConfig } from "next";
 
+const isGithubPages = process.env.GITHUB_ACTIONS === "true";
+const basePath = isGithubPages ? "/pp-baseball" : "";
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  output: "standalone",
-  cacheComponents: true,
-  partialPrefetching: true,
+  output: "export",
+  trailingSlash: true,
+  images: {
+    unoptimized: true,
+  },
+  ...(basePath
+    ? {
+        basePath,
+        assetPrefix: `${basePath}/`,
+      }
+    : {}),
   turbopack: {
     rules: {
       "*.css": {
