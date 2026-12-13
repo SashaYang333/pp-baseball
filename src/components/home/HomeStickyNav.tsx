@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { NAV_ITEMS, SITE_CONFIG } from "@/config";
+import { assetPath } from "@/lib/assetPath";
 
 /**
  * Minimal sticky Topbar on the homepage.
@@ -42,7 +43,7 @@ export function HomeStickyNav() {
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
             <Link href="/" className="flex items-center">
               <Image
-                src="/images/pp-baseball-logo-bold.svg"
+                src={assetPath("/images/pp-baseball-logo-bold.svg")}
                 alt={`${SITE_CONFIG.englishName} · ${SITE_CONFIG.name}`}
                 width={1040}
                 height={408}

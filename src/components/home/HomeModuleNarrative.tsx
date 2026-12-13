@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import type { ModuleCardConfig } from "@/config";
+import { assetPath } from "@/lib/assetPath";
 
 interface HomeModuleNarrativeProps {
   modules: ModuleCardConfig[];
@@ -51,7 +52,7 @@ export function HomeModuleNarrative({ modules }: HomeModuleNarrativeProps) {
                   >
                     <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[#1D3557]/10 bg-[#FAF8F5] shadow-[0_18px_45px_-22px_rgba(29,53,87,0.22)] transition-all duration-500 group-hover:border-[#1D3557]/20 group-hover:shadow-[0_26px_58px_-22px_rgba(29,53,87,0.3)]">
                       <Image
-                        src={mod.image}
+                        src={assetPath(mod.image)}
                         alt={mod.title}
                         width={800}
                         height={500}
@@ -161,7 +162,7 @@ export function HomeModuleNarrative({ modules }: HomeModuleNarrativeProps) {
             className="w-full overflow-hidden rounded-2xl border border-[#1D3557]/10 bg-[#FAF8F5] shadow-[0_18px_45px_-22px_rgba(29,53,87,0.22)] md:col-span-7"
           >
             <Image
-              src="/images/home/module-upcoming-mound.png"
+              src={assetPath("/images/home/module-upcoming-mound.png")}
               alt="球场整备中"
               width={800}
               height={550}

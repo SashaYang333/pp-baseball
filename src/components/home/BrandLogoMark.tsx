@@ -3,6 +3,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import Image from "next/image";
 import { animate, useMotionValue, useTransform, motion } from "framer-motion";
+import { assetPath } from "@/lib/assetPath";
 
 interface BrandLogoMarkProps {
   /** Whether the "a" baseball is visible (becomes true right when the 3D ball lands) */
@@ -82,7 +83,7 @@ export function BrandLogoMark({
         className="w-full"
       >
         <Image
-          src="/images/pp-baseball-logo-bold.svg"
+          src={assetPath("/images/pp-baseball-logo-bold.svg")}
           alt="PP Baseball"
           width={1040}
           height={408}

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { NAV_ITEMS, SITE_CONFIG } from "@/config";
+import { assetPath } from "@/lib/assetPath";
 import { cn } from "@/lib/utils";
 
 const ENABLE_MOBILE_DRAWER = false;
@@ -30,7 +31,7 @@ export function Navbar() {
           onClick={() => setMobileOpen(false)}
         >
           <Image
-            src="/images/pp-baseball-logo-bold.svg"
+            src={assetPath("/images/pp-baseball-logo-bold.svg")}
             alt={`${SITE_CONFIG.englishName} · ${SITE_CONFIG.name}`}
             width={1040}
             height={408}
