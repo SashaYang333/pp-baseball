@@ -4,6 +4,7 @@ import { RULE_ANIM_DEFAULTS, calcSwingU } from "../../actorMotionPresets";
 import {
   applyBatterSwingPose,
   applyThrowPose,
+  setRunnerIdlePose,
   updateDroppedBatToss,
 } from "../poses";
 import {
@@ -142,10 +143,7 @@ export function syncPitchDuelAndFielders(
       actor.rig.root.visible = false;
     } else {
       actor.rig.root.visible = true;
-      const swingU =
-        flight.hitU === 0.42
-          ? u
-          : calcSwingU(u, flight.hitU, flight.cycleDuration);
+      const swingU = calcSwingU(u, flight.hitU, flight.cycleDuration);
       applyBatterSwingPose(actor.rig, swingU);
     }
     return;
@@ -241,15 +239,13 @@ export function syncPitchDuelAndFielders(
         } else {
           actor.rig.root.position.set(FIELD_COORDS.first.x, 0, FIELD_COORDS.first.z);
           actor.rig.root.rotation.y = -Math.PI * 0.75;
-          setPawnPose(actor.rig, "idle");
-          if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
+          setRunnerIdlePose(actor.rig);
         }
       } else {
         if (pitchU < 0.42) {
           actor.rig.root.position.set(FIELD_COORDS.first.x, 0, FIELD_COORDS.first.z);
           actor.rig.root.rotation.y = -Math.PI * 0.75;
-          setPawnPose(actor.rig, "idle");
-          if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
+          setRunnerIdlePose(actor.rig);
         } else if (pitchU < 0.9) {
           moveRunner(
             [FIELD_COORDS.first.x, 0, FIELD_COORDS.first.z],
@@ -258,9 +254,11 @@ export function syncPitchDuelAndFielders(
           );
         } else {
           actor.rig.root.position.set(FIELD_COORDS.second.x, 0, FIELD_COORDS.second.z);
-          actor.rig.root.rotation.y = Math.PI * 0.75;
-          setPawnPose(actor.rig, "idle");
-          if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
+          actor.rig.root.rotation.y = Math.atan2(
+            FIELD_COORDS.mound.x - FIELD_COORDS.second.x,
+            FIELD_COORDS.mound.z - FIELD_COORDS.second.z
+          );
+          setRunnerIdlePose(actor.rig);
         }
       }
     } else if (actor.id === "batter-2") {
@@ -300,8 +298,7 @@ export function syncPitchDuelAndFielders(
         } else {
           actor.rig.root.position.set(FIELD_COORDS.first.x, 0, FIELD_COORDS.first.z);
           actor.rig.root.rotation.y = -Math.PI * 0.75;
-          setPawnPose(actor.rig, "idle");
-          if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
+          setRunnerIdlePose(actor.rig);
         }
       }
     }

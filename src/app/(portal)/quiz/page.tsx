@@ -3,7 +3,7 @@ import { ModulePlaceholder } from "@/components/common/ModulePlaceholder";
 
 export const metadata: Metadata = {
   title: "跑垒闯关",
-  description: "PP棒球社跑垒闯关答题模块框架占位。",
+  description: "PP棒球跑垒闯关答题模块框架占位。",
 };
 
 export default function QuizPlaceholderPage() {

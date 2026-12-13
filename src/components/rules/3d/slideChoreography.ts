@@ -1,6 +1,7 @@
 import { FIELD_COORDS } from "@/components/stadium/3d/StadiumField";
 import type { PawnPose, PawnRole, PawnTeam } from "@/components/characters/3d";
 import type { ComicPanelId } from "@/data/rules";
+import type { PitchTypeId } from "@/lib/games/types";
 
 export interface PawnActorPreset {
   id: string;
@@ -17,6 +18,7 @@ export interface PawnActorPreset {
 }
 
 export interface PitchSequenceStep {
+  pitchType?: PitchTypeId;
   targetOffsetX: number;
   targetOffsetY?: number;
   curveBreakX?: number;
@@ -122,6 +124,8 @@ export interface ActorPathPreset {
 export interface SlideChoreography {
   cameraPos: [number, number, number];
   cameraTarget: [number, number, number];
+  mobileCameraPos?: [number, number, number];
+  mobileCameraTarget?: [number, number, number];
   cameraIntro?: {
     fromPos: [number, number, number];
     fromTarget: [number, number, number];
@@ -129,7 +133,7 @@ export interface SlideChoreography {
     durationSeconds?: number;
   };
   actors: PawnActorPreset[];
-  showStrikeZone?: boolean;
+  showStrikeZone?: boolean | "prism" | "grid";
   highlightFanField?: boolean;
   highlightBases?: ("home" | "first" | "second" | "third" | "mound")[];
   highlightSpot?: [number, number, number];
@@ -228,7 +232,7 @@ const THIRD_TUPLE: [number, number, number] = v(FIELD_COORDS.third);
 export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
   // ======================== Chapter 1: 棒球是怎么玩起来的 ========================
   catch: {
-    cameraPos: [-2.17, 2.8, 7.5],
+    cameraPos: [-0.71, 1.83, 4.41],
     cameraTarget: [0.09, 0.72, -1.8],
     actors: [
       {
@@ -262,7 +266,7 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
   },
 
   intruder: {
-    cameraPos: [-2.17, 2.8, 7.5],
+    cameraPos: [-0.71, 1.83, 4.41],
     cameraTarget: [0.09, 0.72, -1.8],
     actors: [
       {
@@ -305,7 +309,7 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
   },
 
   duel: {
-    cameraPos: [-2.17, 2.8, 7.5],
+    cameraPos: [-0.71, 1.83, 4.41],
     cameraTarget: [0.09, 0.72, -1.8],
     actors: CORE_BATTERY.map((a) =>
       a.id === "pitcher"
@@ -753,14 +757,14 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
         position: [0, 0, 1.2],
         rotationY: Math.PI,
         pose: "action",
-        badge: "比赛结束！",
+        badge: "Game Set!",
       },
     ],
   },
 
   finale: {
-    cameraPos: [-0.05, 8.19, 15.36],
-    cameraTarget: [0.06, 1.15, -4.6],
+    cameraPos: [-0.05, 4.6, 8.2],
+    cameraTarget: [0, 1.0, -3.4],
     actors: [
       ...createFullDefense("celebrate"),
       {
@@ -963,8 +967,8 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
   },
 
   "field-finale": {
-    cameraPos: [-0.05, 8.19, 15.36],
-    cameraTarget: [0.06, 1.15, -4.6],
+    cameraPos: [-0.05, 4.6, 8.2],
+    cameraTarget: [0, 1.0, -3.4],
     actors: [
       ...createFullDefense("celebrate"),
       {
@@ -1198,7 +1202,7 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
         pose: "idle",
       },
     ],
-    showStrikeZone: true,
+    showStrikeZone: "grid",
     ballArc: {
       kind: "pitch",
       from: [0, 0.72, -4.25],
@@ -1505,8 +1509,8 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
   },
 
   "outs-finale": {
-    cameraPos: [-0.05, 8.19, 15.36],
-    cameraTarget: [0.06, 1.15, -4.6],
+    cameraPos: [-0.05, 4.6, 8.2],
+    cameraTarget: [0, 1.0, -3.4],
     actors: [
       ...createFullDefense("celebrate"),
       {
@@ -1758,8 +1762,8 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
   },
 
   "coach-signs": {
-    cameraPos: [-10.42, 3.26, -1.7],
-    cameraTarget: [-4.5, 0.93, -2.8],
+    cameraPos: [-9.94, 2.6, -1.64],
+    cameraTarget: [-4.41, 1.2, -2.82],
     actors: [
       ...createFullDefense("idle", false),
       { ...CORE_BATTERY[2], badge: undefined },
@@ -1805,12 +1809,13 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
       },
     ],
     highlightSpot: [-5.6, 0, -3.2],
+    highlightSpots: [v(FIELD_COORDS.batterRightBox), FIRST_TUPLE, SECOND_TUPLE],
     signAnimation: "coach",
   },
 
   "highlights-finale": {
-    cameraPos: [-0.05, 8.19, 15.36],
-    cameraTarget: [0.06, 1.15, -4.6],
+    cameraPos: [-0.05, 4.6, 8.2],
+    cameraTarget: [0, 1.0, -3.4],
     actors: [
       ...createFullDefense("celebrate", false),
       {

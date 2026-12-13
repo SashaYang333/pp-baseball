@@ -38,13 +38,35 @@ export type ComicPanelId =
   | "coach-signs"
   | "highlights-finale";
 
+export type RuleTextTone =
+  | "strike"
+  | "ball"
+  | "out"
+  | "bold"
+  | "defense"
+  | "offense"
+  | "foul";
+
+export type RuleTextPart =
+  | string
+  | {
+      text: string;
+      tone: RuleTextTone;
+    };
+
+export type RuleRichContent = string | RuleTextPart[];
+
 export interface ComicSlide {
   id: ComicPanelId;
   step: number;
   badge: string;
   title: string;
-  narration: string;
-  highlight?: string;
+  narration: RuleRichContent;
+  highlight?: RuleRichContent;
+  link?: {
+    label: string;
+    href: string;
+  };
 }
 
 export interface ComicChapter {

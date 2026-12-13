@@ -3,7 +3,7 @@ import { ModulePlaceholder } from "@/components/common/ModulePlaceholder";
 
 export const metadata: Metadata = {
   title: "棒球术语",
-  description: "PP棒球社常用棒球术语词典模块框架占位。",
+  description: "PP棒球常用棒球术语词典模块框架占位。",
 };
 
 export default function GlossaryPage() {

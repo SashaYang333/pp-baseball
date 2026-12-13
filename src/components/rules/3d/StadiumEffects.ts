@@ -1,14 +1,14 @@
 import * as THREE from "three";
 import type { BallArcPreset } from "./slideChoreography";
 import { createBallFlightEngine, type BallFlightSample } from "./effects/ballFlightEngine";
-import { createFieldHighlights } from "./effects/fieldHighlights";
+import { createFieldHighlights, type StrikeZoneMode } from "./effects/fieldHighlights";
 import { createFireworksEffect } from "./effects/fireworks";
 
 export type { BallFlightSample };
 
 export interface StadiumEffectsHandle {
   group: THREE.Group;
-  setStrikeZoneVisible: (visible: boolean) => void;
+  setStrikeZoneVisible: (mode: StrikeZoneMode) => void;
   setFanFieldHighlight: (visible: boolean) => void;
   setHighlightedBases: (bases: ("home" | "first" | "second" | "third" | "mound")[]) => void;
   setHighlightedSpot: (pos: [number, number, number] | null) => void;
@@ -24,6 +24,7 @@ export interface StadiumEffectsHandle {
   setDynamicRelay2Endpoints: (from: THREE.Vector3, to: THREE.Vector3) => void;
   setDynamicPitchStart: (from: THREE.Vector3) => void;
   triggerFireworks: (intensity?: "normal" | "light") => void;
+  clearFireworks: () => void;
   update: (dt: number, elapsed: number) => BallFlightSample;
   dispose: () => void;
 }
@@ -63,6 +64,7 @@ export function createStadiumEffects3D(): StadiumEffectsHandle {
     setDynamicRelay2Endpoints: ballFlight.setDynamicRelay2Endpoints,
     setDynamicPitchStart: ballFlight.setDynamicPitchStart,
     triggerFireworks: fireworks.triggerFireworks,
+    clearFireworks: fireworks.clear,
     update,
     dispose,
   };

@@ -1,30 +1,23 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type MutableRefObject,
-} from "react";
-import {
-  Camera,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Copy,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
-import { COMIC_CHAPTERS, type ComicChapterId } from "@/data/rules";
-import { MiniDiamondRunner } from "./MiniDiamondRunner";
-import { Rules3DCanvas, type CameraPoseSnapshot } from "./Rules3DCanvas";
+import { useState, type MutableRefObject } from "react";
+import dynamic from "next/dynamic";
+import { Camera, Check, Copy, Trash2 } from "lucide-react";
+import { BaseballLoading } from "@/components/ui/BaseballLoading";
+import type { CameraPoseSnapshot } from "./Rules3DCanvas";
+import { RulesHudDesktop } from "./RulesHudDesktop";
+import { RulesHudMobile } from "./RulesHudMobile";
+import { useRulesHudController } from "./useRulesHudController";
+
+const Rules3DCanvas = dynamic(
+  () => import("./Rules3DCanvas").then((mod) => mod.Rules3DCanvas),
+  {
+    ssr: false,
+    loading: () => <BaseballLoading visible />,
+  }
+);
 
 const DEV_VIEWS_STORAGE_KEY = "pp-baseball:dev-recorded-views";
-const subscribeNoop = () => () => {};
 
 function readStoredViews(): Record<string, CameraPoseSnapshot> {
   try {
@@ -95,7 +88,7 @@ function DevCameraRecorder({
   const currentRecorded = recordedViews[slideId];
 
   return (
-    <div className="pointer-events-auto absolute top-4 right-4 z-20 flex w-[264px] flex-col rounded-2xl border border-white/85 bg-white/92 p-3 text-xs shadow-lg backdrop-blur-md">
+    <div className="pointer-events-auto absolute top-20 right-4 z-20 flex w-[264px] flex-col rounded-2xl border border-white/85 bg-white/92 p-3 text-xs shadow-lg backdrop-blur-md sm:right-6">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-bold text-[#1D3557]">
           <Camera className="h-3.5 w-3.5 text-[#E63946]" />
@@ -184,30 +177,6 @@ function DevCameraRecorder({
   );
 }
 
-function resolveRuleLocation(
-  slideParam?: string | null,
-  stepParam?: string | null
-): { chapterId: ComicChapterId; slideIndex: number } {
-  if (slideParam) {
-    for (const ch of COMIC_CHAPTERS) {
-      const idx = ch.slides.findIndex((s) => s.id === slideParam);
-      if (idx !== -1) return { chapterId: ch.id, slideIndex: idx };
-    }
-  }
-  if (stepParam) {
-    const match = /^(\d+)-(\d+)$/.exec(stepParam.trim());
-    if (match) {
-      const chIdx = Number(match[1]) - 1;
-      const slIdx = Number(match[2]) - 1;
-      const ch = COMIC_CHAPTERS[chIdx];
-      if (ch && ch.slides[slIdx]) {
-        return { chapterId: ch.id, slideIndex: slIdx };
-      }
-    }
-  }
-  return { chapterId: COMIC_CHAPTERS[0].id, slideIndex: 0 };
-}
-
 export function Rules3DExperience({
   initialSlideId,
   initialStep,
@@ -215,245 +184,60 @@ export function Rules3DExperience({
   initialSlideId?: string;
   initialStep?: string;
 }) {
-  const initialLoc = resolveRuleLocation(initialSlideId, initialStep);
-  const [chapterId, setChapterId] = useState<ComicChapterId>(initialLoc.chapterId);
-  const [slideIndex, setSlideIndex] = useState(initialLoc.slideIndex);
-  const [replayTrigger, setReplayTrigger] = useState(0);
-  const [celebrateSignal, setCelebrateSignal] = useState(0);
-  const [isHudCollapsed, setIsHudCollapsed] = useState(false);
-
-  const cameraReaderRef = useRef<(() => CameraPoseSnapshot | null) | null>(null);
-  const isDebugMode = useSyncExternalStore(
-    subscribeNoop,
-    () => new URLSearchParams(window.location.search).get("debug") === "1",
-    () => false
-  );
-
-  const chapterIndex = COMIC_CHAPTERS.findIndex((c) => c.id === chapterId);
-  const chapter = COMIC_CHAPTERS[chapterIndex] ?? COMIC_CHAPTERS[0];
-  const slides = chapter.slides;
-  const slide = slides[slideIndex] ?? slides[0];
-
-  const isFirst = slideIndex === 0;
-  const isLast = slideIndex === slides.length - 1;
-  const prevChapter = COMIC_CHAPTERS[chapterIndex - 1] ?? null;
-  const nextChapter = COMIC_CHAPTERS[chapterIndex + 1] ?? null;
-
-  const handleSelectChapter = (nextId: ComicChapterId) => {
-    if (nextId === chapterId) return;
-    setChapterId(nextId);
-    setSlideIndex(0);
-    setReplayTrigger((n) => n + 1);
-  };
-
-  const handlePrev = useCallback(() => {
-    setSlideIndex((i) => Math.max(0, i - 1));
-  }, []);
-
-  const handleNext = useCallback(() => {
-    setSlideIndex((i) => {
-      const nextIdx = Math.min(slides.length - 1, i + 1);
-      if (nextIdx === slides.length - 1 && i !== nextIdx) {
-        setCelebrateSignal((n) => n + 1);
-      }
-      return nextIdx;
-    });
-  }, [slides.length]);
-
-  const handleReplay = () => {
-    setReplayTrigger((n) => n + 1);
-    if (isLast) {
-      setCelebrateSignal((n) => n + 1);
-    }
-  };
-
-  useEffect(() => {
-    const targetSearch = `?s=${encodeURIComponent(slide.id)}`;
-    if (window.location.search !== targetSearch) {
-      const nextUrl = `${window.location.pathname}${targetSearch}`;
-      if (!window.location.search) {
-        window.history.replaceState(null, "", nextUrl);
-      } else {
-        window.history.pushState(null, "", nextUrl);
-      }
-    }
-  }, [slide.id]);
-
-  useEffect(() => {
-    const onPopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const loc = resolveRuleLocation(params.get("s"), params.get("p"));
-      setChapterId(loc.chapterId);
-      setSlideIndex(loc.slideIndex);
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") handlePrev();
-      if (e.key === "ArrowRight") handleNext();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handlePrev, handleNext]);
-
-  const stepLabel = `${slideIndex + 1}/${slides.length}`;
-  const chapterName = `${chapterIndex + 1}. ${chapter.shortTitle.replace(/^\d+\s+/, "")}`;
+  const {
+    hudProps,
+    replayTrigger,
+    celebrateSignal,
+    cameraReaderRef,
+    isDebugMode,
+  } = useRulesHudController({ initialSlideId, initialStep });
 
   return (
-    <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-5 sm:py-4">
-      {/* Large Single-Container 3D Rule Learning Viewport */}
-      <div className="relative h-[calc(100vh-5.6rem)] min-h-[620px] w-full overflow-hidden rounded-3xl border border-slate-200/90 bg-sky-50 shadow-lg">
+    <div className="relative flex h-dvh w-full flex-col select-none overflow-hidden bg-sky-50 pt-16 sm:pt-[74px] md:block md:min-h-[580px] md:pt-0">
+      {/* 3D Stadium Viewport: fixed height on mobile (above spacer) so flipping slides never resizes 3D */}
+      <div className="relative min-h-0 flex-1 w-full md:h-full">
         <Rules3DCanvas
-          slideId={slide.id}
+          slideId={hudProps.slide.id}
           replayTrigger={replayTrigger}
           celebrateSignal={celebrateSignal}
-          cameraReaderRef={isDebugMode ? cameraReaderRef : undefined}
+          cameraReaderRef={cameraReaderRef}
         />
 
-        {/* Fixed Top-Left HUD Rule Explanation Card (unaffected by 3D camera rotation) */}
-        <div className="pointer-events-auto absolute top-4 left-4 z-20 flex w-fit max-w-[calc(100%-2rem)] flex-col rounded-2xl border-2 border-emerald-500/45 bg-white/92 p-3.5 shadow-xl backdrop-blur-md">
-          {/* Top Row: Left (Chapter Tag + Progress + Buttons + Title) & Right (Diamond Runner) */}
-          <div className="flex items-start gap-3">
-            <div className="flex flex-col">
-              {/* Controls Box: Row 1 & Row 2 share exact width so 1/12 aligns flush with 下一页 */}
-              <div className="flex w-fit flex-col">
-                {/* Row 1: Highlighted Chapter Tag + Step Progress */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-300/90 px-2.5 py-0.5 text-[13px] font-extrabold tracking-wide text-[#1D3557] shadow-2xs">
-                    {chapterName}
-                  </span>
-                  <span className="font-mono text-xs font-extrabold tabular-nums text-[#1D3557]">
-                    {stepLabel}
-                  </span>
-                </div>
-
-                {/* Row 2: Action Buttons */}
-                <div className="mt-2 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={handleReplay}
-                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#1D3557] shadow-2xs transition hover:bg-slate-50 active:scale-95"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    <span>重播</span>
-                  </button>
-
-                  {isFirst && prevChapter ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectChapter(prevChapter.id)}
-                      className="inline-flex items-center gap-0.5 rounded-full border border-[#1D3557]/25 bg-slate-100 px-2 py-1 text-[11px] font-bold text-[#1D3557] shadow-2xs transition hover:bg-slate-200/80 active:scale-95"
-                    >
-                      <ChevronLeft className="h-3 w-3" />
-                      <span>上一篇</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handlePrev}
-                      disabled={isFirst}
-                      className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-[#1D3557] shadow-2xs transition hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <ChevronLeft className="h-3 w-3" />
-                      <span>上一页</span>
-                    </button>
-                  )}
-
-                  {isLast && nextChapter ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectChapter(nextChapter.id)}
-                      className="inline-flex items-center gap-0.5 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
-                    >
-                      <span>下一篇</span>
-                      <ChevronRight className="h-3 w-3" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleNext}
-                      disabled={isLast}
-                      className="inline-flex items-center gap-0.5 rounded-full bg-[#E63946] px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition hover:bg-[#d32f3d] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <span>下一页</span>
-                      <ChevronRight className="h-3 w-3" />
-                    </button>
-                  )}
-
-                  {isHudCollapsed && (
-                    <button
-                      type="button"
-                      onClick={() => setIsHudCollapsed(false)}
-                      aria-expanded={false}
-                      className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-[#1D3557] shadow-2xs transition hover:bg-slate-50 active:scale-95"
-                    >
-                      <span>展开</span>
-                      <ChevronDown className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {!isHudCollapsed && (
-                <>
-                  {/* Divider between Buttons and Title */}
-                  <div className="my-2.5 h-px w-full bg-slate-200/80" />
-
-                  {/* Row 3: Rule Title (wraps to controls width without stretching it) */}
-                  <h2 className="w-0 min-w-full text-sm font-extrabold leading-snug text-[#1D3557] sm:text-base">
-                    {slide.title}
-                  </h2>
-                </>
-              )}
-            </div>
-
-            {/* Top-Right Interactive Baseball Diamond Runner */}
-            {!isHudCollapsed && (
-              <MiniDiamondRunner
-                chapterIndex={chapterIndex}
-                chapters={COMIC_CHAPTERS}
-                slideIndex={slideIndex}
-                totalSlides={slides.length}
-                isComplete={isLast}
-                onSelectChapter={(idx) => {
-                  const target = COMIC_CHAPTERS[idx];
-                  if (target) handleSelectChapter(target.id);
-                }}
-              />
-            )}
-          </div>
-
-          {/* Full-width Content & Bottom-Right Collapse Toggle when Expanded */}
-          {!isHudCollapsed && (
-            <>
-              <p className="mt-2.5 w-0 min-w-full pr-16 text-xs leading-relaxed text-slate-700 sm:text-sm">
-                {slide.narration}
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsHudCollapsed(true)}
-                aria-expanded={true}
-                className="absolute right-3.5 bottom-3.5 inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-[#1D3557] shadow-2xs transition hover:bg-slate-50 active:scale-95"
-              >
-                <span>收起</span>
-                <ChevronUp className="h-3 w-3" />
-              </button>
-            </>
-          )}
+        {/* Mobile Touch Hint (top-left of 3D pane, clear of bottom expanding card) */}
+        <div className="pointer-events-none absolute top-2.5 left-3 z-10 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-white/80 px-2.5 py-1 text-xs font-semibold text-[#1D3557] shadow-xs backdrop-blur-md md:hidden">
+          <span>单指旋转</span>
+          <span>双指缩放</span>
         </div>
+      </div>
+
+      {/* Fixed-height Mobile Spacer: locks 3D viewport height across all slides while card grows upward */}
+      <div
+        aria-hidden="true"
+        className={`shrink-0 md:hidden ${
+          hudProps.isHudCollapsed
+            ? "h-[calc(76px+env(safe-area-inset-bottom))]"
+            : "h-[calc(224px+env(safe-area-inset-bottom))]"
+        }`}
+      />
+
+      {/* Mobile Docked Bottom Card (<768px) */}
+      <RulesHudMobile {...hudProps} />
+
+      {/* Desktop Floating Top-Left HUD Card (>=768px) */}
+      <div className="pointer-events-none absolute inset-0 z-20 mx-auto hidden max-w-6xl min-[1441px]:max-w-[1440px] md:block">
+        <RulesHudDesktop {...hudProps} />
 
         {/* Top-Right Camera Viewpoint Recorder (enabled only with ?debug=1) */}
         {isDebugMode && (
-          <DevCameraRecorder slideId={slide.id} cameraReaderRef={cameraReaderRef} />
+          <DevCameraRecorder slideId={hudProps.slide.id} cameraReaderRef={cameraReaderRef} />
         )}
+      </div>
 
-        {/* Bottom-Right Interactive Hint */}
-        <div className="pointer-events-none absolute right-4 bottom-4 z-10 hidden rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[11px] font-semibold text-[#1D3557] shadow-xs backdrop-blur-md sm:block">
-          左键拖拽旋转 · 右键拖拽平移 · 滚轮缩放
-        </div>
+      {/* Desktop Bottom-Center Interactive Hint */}
+      <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[13px] font-semibold text-[#1D3557] shadow-xs backdrop-blur-md md:flex">
+        <span>左键拖拽旋转</span>
+        <span>右键拖拽平移</span>
+        <span>滚轮缩放</span>
       </div>
     </div>
   );

@@ -41,12 +41,14 @@ export function Rules3DCanvas({
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {badgeItems.map((item) => (
           <div
-            key={item.id}
+            key={`${slideId}-${item.id}`}
             ref={(el) => {
               badgeElsRef.current[item.id] = el;
+              if (el && !el.style.transform) {
+                el.style.opacity = "0";
+              }
             }}
-            style={{ opacity: 0 }}
-            className={`absolute left-0 top-0 whitespace-nowrap transition-opacity duration-150 ${
+            className={`absolute left-0 top-0 whitespace-nowrap ${
               item.kind === "umpire-out"
                 ? `${UMPIRE_BUBBLE_BASE} bg-[#E63946] text-white`
                 : item.kind === "umpire-safe"

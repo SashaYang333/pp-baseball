@@ -46,6 +46,39 @@ interface UseRules3DSceneParams {
   badgeElsRef: MutableRefObject<Record<string, HTMLDivElement | null>>;
 }
 
+const BASE_CAMERA_FOV = 42;
+const MAX_MOBILE_FOV = 48;
+const REF_DESKTOP_ASPECT = 1.35;
+const BASE_MAX_DISTANCE = 34;
+
+function computeAdaptiveLens(aspect: number) {
+  if (aspect >= REF_DESKTOP_ASPECT) {
+    return { fov: BASE_CAMERA_FOV, distScale: 1, maxDistance: BASE_MAX_DISTANCE };
+  }
+  const safeAspect = Math.max(0.42, aspect);
+  const t = Math.min(1, (REF_DESKTOP_ASPECT - safeAspect) / (REF_DESKTOP_ASPECT - 0.5));
+  const fov = BASE_CAMERA_FOV + t * (MAX_MOBILE_FOV - BASE_CAMERA_FOV);
+  const fovGain =
+    Math.tan((fov * Math.PI) / 360) / Math.tan((BASE_CAMERA_FOV * Math.PI) / 360);
+  const rawRatio = REF_DESKTOP_ASPECT / safeAspect;
+  const desiredGain = Math.min(2.15, Math.pow(rawRatio, 0.78));
+  const distScale = Math.max(1, desiredGain / fovGain);
+  return {
+    fov,
+    distScale,
+    maxDistance: Math.max(BASE_MAX_DISTANCE, Math.ceil(BASE_MAX_DISTANCE * distScale)),
+  };
+}
+
+function applyAdaptivePullback(
+  basePos: THREE.Vector3,
+  baseTarget: THREE.Vector3,
+  distScale: number,
+  out: THREE.Vector3
+) {
+  return out.copy(basePos).sub(baseTarget).multiplyScalar(distScale).add(baseTarget);
+}
+
 export function useRules3DScene({
   slideId,
   choreography,
@@ -119,9 +152,11 @@ export function useRules3DScene({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#E8F2F8");
-    scene.fog = new THREE.Fog("#E8F2F8", 34, 72);
+    scene.fog = new THREE.Fog("#E8F2F8", 42, 92);
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 140);
+    const initialAspect = width / height;
+    const initialLens = computeAdaptiveLens(initialAspect);
+    const camera = new THREE.PerspectiveCamera(initialLens.fov, initialAspect, 0.1, 160);
     camera.position.set(0, 11, 10);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -138,10 +173,11 @@ export function useRules3DScene({
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI * 0.47;
     controls.minDistance = 2.2;
-    controls.maxDistance = 34;
+    controls.maxDistance = initialLens.maxDistance;
 
     const onUserDragStart = () => {
       if (sceneCtrlRef.current) {
+        sceneCtrlRef.current.userHasDragged = true;
         sceneCtrlRef.current.camTransition.active = false;
         sceneCtrlRef.current.cameraIntro.active = false;
       }
@@ -205,6 +241,10 @@ export function useRules3DScene({
     sceneCtrlRef.current = {
       camera,
       controls,
+      baseCamPos: new THREE.Vector3(0, 11, 10),
+      baseCamTarget: new THREE.Vector3(0, 0, -4.5),
+      hasExplicitMobileOverride: false,
+      userHasDragged: false,
       targetCamPos: new THREE.Vector3(0, 11, 10),
       targetLookAt: new THREE.Vector3(0, 0, -4.5),
       hasInitializedCam: false,
@@ -251,9 +291,25 @@ export function useRules3DScene({
       const w = entry.contentRect.width;
       const h = entry.contentRect.height;
       if (w <= 0 || h <= 0) return;
-      camera.aspect = w / h;
+      const aspect = w / h;
+      const lens = computeAdaptiveLens(aspect);
+      camera.aspect = aspect;
+      camera.fov = lens.fov;
       camera.updateProjectionMatrix();
+      controls.maxDistance = lens.maxDistance;
       renderer.setSize(w, h);
+
+      const ctrl = sceneCtrlRef.current;
+      if (ctrl && ctrl.hasInitializedCam) {
+        const pull = ctrl.hasExplicitMobileOverride ? 1 : lens.distScale;
+        applyAdaptivePullback(ctrl.baseCamPos, ctrl.baseCamTarget, pull, ctrl.targetCamPos);
+        if (!ctrl.userHasDragged && !ctrl.cameraIntro.active) {
+          ctrl.camTransition.active = false;
+          camera.position.copy(ctrl.targetCamPos);
+          controls.target.copy(ctrl.targetLookAt);
+          controls.update();
+        }
+      }
     });
     resizeObserver.observe(container);
 
@@ -350,15 +406,42 @@ export function useRules3DScene({
     if (!ctrl) return;
 
     const prevLookAt = ctrl.targetLookAt.clone();
-    ctrl.targetCamPos.set(...choreography.cameraPos);
-    ctrl.targetLookAt.set(...choreography.cameraTarget);
+    const aspect = ctrl.camera.aspect;
+    const lens = computeAdaptiveLens(aspect);
+    ctrl.camera.fov = lens.fov;
+    ctrl.camera.updateProjectionMatrix();
+    ctrl.controls.maxDistance = lens.maxDistance;
+
+    const isNarrowViewport = aspect < 1;
+    const hasExplicitMobileOverride = Boolean(
+      isNarrowViewport && (choreography.mobileCameraPos || choreography.mobileCameraTarget)
+    );
+    const rawCamPos =
+      isNarrowViewport && choreography.mobileCameraPos
+        ? choreography.mobileCameraPos
+        : choreography.cameraPos;
+    const rawCamLookAt =
+      isNarrowViewport && choreography.mobileCameraTarget
+        ? choreography.mobileCameraTarget
+        : choreography.cameraTarget;
+
+    ctrl.baseCamPos.set(...rawCamPos);
+    ctrl.baseCamTarget.set(...rawCamLookAt);
+    ctrl.hasExplicitMobileOverride = hasExplicitMobileOverride;
+    ctrl.userHasDragged = false;
+
+    const pullScale = hasExplicitMobileOverride ? 1 : lens.distScale;
+    applyAdaptivePullback(ctrl.baseCamPos, ctrl.baseCamTarget, pullScale, ctrl.targetCamPos);
+    ctrl.targetLookAt.copy(ctrl.baseCamTarget);
     if (choreography.cameraIntro) {
       ctrl.cameraIntro.active = true;
       ctrl.cameraIntro.elapsed = 0;
       ctrl.cameraIntro.holdSeconds = choreography.cameraIntro.holdSeconds ?? 1.4;
       ctrl.cameraIntro.durationSeconds = choreography.cameraIntro.durationSeconds ?? 2.2;
-      ctrl.cameraIntro.fromPos.set(...choreography.cameraIntro.fromPos);
-      ctrl.cameraIntro.fromTarget.set(...choreography.cameraIntro.fromTarget);
+      const introFromTarget = tmpV1.set(...choreography.cameraIntro.fromTarget);
+      const introFromPos = tmpV2.set(...choreography.cameraIntro.fromPos);
+      applyAdaptivePullback(introFromPos, introFromTarget, pullScale, ctrl.cameraIntro.fromPos);
+      ctrl.cameraIntro.fromTarget.copy(introFromTarget);
       ctrl.camTransition.active = false;
       ctrl.hasInitializedCam = true;
     } else if (!ctrl.hasInitializedCam) {
@@ -522,7 +605,7 @@ export function useRules3DScene({
       ctrl.runnerState = { rig, preset: rp, elapsed: 0, celebratedCycle: -1, droppedBat };
     }
 
-    ctrl.effects.setStrikeZoneVisible(Boolean(choreography.showStrikeZone));
+    ctrl.effects.setStrikeZoneVisible(choreography.showStrikeZone ?? false);
     ctrl.effects.setFanFieldHighlight(Boolean(choreography.highlightFanField));
     ctrl.effects.setHighlightedBases(choreography.highlightBases ?? []);
     ctrl.effects.setHighlightedSpot(choreography.highlightSpot ?? null);
@@ -566,6 +649,8 @@ export function useRules3DScene({
     ctrl.isUniformsScoreUpdated = false;
     ctrl.lastPitchSeqKey = "";
     ctrl.scoreboard.setState(ctrl.initialScoreboardState);
+
+    ctrl.effects.clearFireworks();
 
     if (choreography.celebrateSafe) {
       ctrl.bleachers.triggerWave();

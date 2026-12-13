@@ -1,37 +1,38 @@
+import Image from "next/image";
 import Link from "next/link";
 import { NAV_ITEMS, SITE_CONFIG } from "@/config";
 
 export function Footer() {
   return (
-    <footer className="border-t-2 border-[#1D3557]/15 bg-[#FAF8F5]">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex items-center gap-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#C81E1E] text-xs font-black text-white">
-            PP
-          </span>
-          <div>
-            <p className="font-bold text-[#1D3557]">
-              {SITE_CONFIG.name} ·{" "}
-              <span className="font-mono text-xs uppercase tracking-wider text-[#C81E1E]">
-                {SITE_CONFIG.englishName}
-              </span>
-            </p>
-            <p className="mt-0.5 text-xs">
-              面向中国零基础新人与初级爱好者的棒球规则启蒙站
-            </p>
-          </div>
+    <footer className="border-t border-[#1D3557]/10 bg-[#FAF8F5]">
+      <div className="mx-auto flex max-w-6xl flex-row items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:px-6">
+        <div className="flex flex-col items-start gap-2">
+          <Image
+            src="/images/pp-baseball-logo-bold.svg"
+            alt={SITE_CONFIG.englishName}
+            width={1040}
+            height={408}
+            unoptimized
+            className="h-10 w-auto sm:h-11"
+          />
+          <p className="text-xs tracking-[0.12em] text-[#1D3557]/60">
+            {SITE_CONFIG.slogan}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-5 text-xs font-semibold">
+        <nav
+          aria-label="页脚导航"
+          className="flex shrink-0 flex-row items-start gap-3.5 text-[13px] font-medium sm:items-center sm:gap-6"
+        >
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="text-[#1D3557]/80 transition-colors hover:text-[#C81E1E]"
+              className="text-[#1D3557]/75 transition-colors hover:text-[#C81E1E] [writing-mode:vertical-rl] tracking-[0.1em] sm:[writing-mode:horizontal-tb] sm:tracking-normal"
             >
               {item.label}
             </Link>
           ))}
-        </div>
+        </nav>
       </div>
     </footer>
   );

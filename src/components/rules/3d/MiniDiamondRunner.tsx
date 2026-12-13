@@ -20,6 +20,8 @@ interface MiniDiamondRunnerProps {
   isComplete: boolean;
   /** Callback when user clicks a base to switch chapters */
   onSelectChapter: (chapterIndex: number) => void;
+  /** Optional container size class override */
+  className?: string;
 }
 
 interface Point {
@@ -64,6 +66,7 @@ export function MiniDiamondRunner({
   totalSlides,
   isComplete,
   onSelectChapter,
+  className,
 }: MiniDiamondRunnerProps) {
   const safeChapters = Math.max(1, chapters.length);
   const clampedChapter = Math.max(0, Math.min(safeChapters - 1, chapterIndex));
@@ -133,7 +136,10 @@ export function MiniDiamondRunner({
 
   return (
     <div
-      className="relative flex h-[126px] w-[126px] shrink-0 select-none items-center justify-center rounded-xl border border-slate-200/80 bg-gradient-to-b from-emerald-50/90 to-sky-50/70"
+      data-no-drag
+      className={`relative flex shrink-0 select-none items-center justify-center rounded-xl border border-slate-200/80 bg-gradient-to-b from-emerald-50/90 to-sky-50/70 ${
+        className ?? "h-[126px] w-[126px]"
+      }`}
       aria-label="章节跑垒进度图，点击垒包切换章节"
     >
       <svg viewBox="12 8 120 120" className="h-full w-full overflow-visible">
@@ -200,10 +206,11 @@ export function MiniDiamondRunner({
               {/* Base shape (exact polygon, centered at pt) */}
               {isHome ? (
                 <polygon
-                  points={`${pt.x},${pt.y + 8} ${pt.x - 8},${pt.y + 0.5} ${pt.x - 6},${pt.y - 6.5} ${pt.x + 6},${pt.y - 6.5} ${pt.x + 8},${pt.y + 0.5}`}
+                  points={`${pt.x - 7.5},${pt.y - 6.5} ${pt.x + 7.5},${pt.y - 6.5} ${pt.x + 7.5},${pt.y + 0.5} ${pt.x},${pt.y + 8} ${pt.x - 7.5},${pt.y + 0.5}`}
                   fill={isReached ? "#f59e0b" : isActive ? "#fee2e2" : "#ffffff"}
                   stroke={isActive ? "#E63946" : isReached ? "#b45309" : "#1D3557"}
                   strokeWidth="1.8"
+                  strokeLinejoin="round"
                 />
               ) : (
                 <polygon
@@ -217,7 +224,7 @@ export function MiniDiamondRunner({
               {/* Base number */}
               <text
                 x={pt.x}
-                y={pt.y + 3}
+                y={isHome ? pt.y + 2.6 : pt.y + 3}
                 textAnchor="middle"
                 fontSize="8.5"
                 fontWeight="800"
@@ -232,7 +239,9 @@ export function MiniDiamondRunner({
 
         {/* Red Batter Pawn Runner */}
         <g
-          transform={`translate(${runnerPos.x}, ${runnerPos.y + runBob - 7.5})`}
+          transform={`translate(${runnerPos.x}, ${
+            runnerPos.y + runBob - (displayProgress >= 0.5 ? 5.7 : 7.5)
+          })`}
           className="pointer-events-none"
         >
           {/* Ground Shadow */}

@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { applyPitchSpinRotation } from "@/lib/games/pitchPhysics";
+import type { PitchTypeId } from "@/lib/games/types";
 import { createBaseball3D } from "@/components/characters/3d";
 import type { BallArcPreset } from "../slideChoreography";
 
@@ -722,8 +724,20 @@ export function createBallFlightEngine(group: THREE.Group): BallFlightEngineHand
     }
 
     if (flyingBall.visible && shouldSpinBall) {
-      flyingBall.rotation.x += dt * 12;
-      flyingBall.rotation.z += dt * 7;
+      if (seqLen > 0 || activeArc.kind === "pitch") {
+        const inferredPitchType: PitchTypeId =
+          seqStep?.pitchType ??
+          ((seqStep?.curveBreakY ?? 0) < -0.15
+            ? "curve"
+            : (seqStep?.curveBreakX ?? 0) > 0.1
+              ? "slider"
+              : (seqStep?.curveBreakX ?? 0) < -0.1
+                ? "sinker"
+                : "four-seam");
+        applyPitchSpinRotation(flyingBall, inferredPitchType, dt);
+      } else {
+        applyPitchSpinRotation(flyingBall, "four-seam", dt * 0.65);
+      }
     }
 
     return sample;

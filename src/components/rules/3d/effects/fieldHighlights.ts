@@ -1,8 +1,11 @@
 import * as THREE from "three";
+import { createStrikeZone3D } from "@/components/games/shared/StrikeZoneMesh";
 import { FIELD_COORDS } from "@/components/stadium/3d/StadiumField";
 
+export type StrikeZoneMode = boolean | "prism" | "grid";
+
 export interface FieldHighlightsHandle {
-  setStrikeZoneVisible: (visible: boolean) => void;
+  setStrikeZoneVisible: (mode: StrikeZoneMode) => void;
   setFanFieldHighlight: (visible: boolean) => void;
   setHighlightedBases: (bases: ("home" | "first" | "second" | "third" | "mound")[]) => void;
   setHighlightedSpot: (pos: [number, number, number] | null) => void;
@@ -92,6 +95,12 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
 
   group.add(strikeZoneGroup);
 
+  // 1b. Game-style 3x3 Rectangular Grid Strike Zone (used for pitching/strikeout slides)
+  const gridStrikeZone = createStrikeZone3D({ showGrid: true });
+  gridStrikeZone.setOpacity(1);
+  gridStrikeZone.group.visible = false;
+  group.add(gridStrikeZone.group);
+
   // 2. Highlighted Base & Mound Rings
   const baseRings: Record<"home" | "first" | "second" | "third" | "mound", THREE.Mesh> = {
     home: createBaseRing(FIELD_COORDS.home),
@@ -119,7 +128,7 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
   fanFieldGroup.position.set(0, 0.032, 0);
   fanFieldGroup.visible = false;
 
-  const fanRadius = 17.65;
+  const fanRadius = 18.65;
   const fanAngStart = Math.PI * 0.25;
   const fanAngEnd = Math.PI * 0.75;
 
@@ -159,21 +168,6 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
   ray3B.position.set(-Math.sin(Math.PI * 0.25) * rayHalf, 0.006, -Math.cos(Math.PI * 0.25) * rayHalf);
   ray3B.rotation.y = Math.PI * 0.25;
   fanFieldGroup.add(ray1B, ray3B);
-
-  // Dashed outer arc to visually convey infinite fair-territory extension
-  const arcSegCount = 12;
-  const arcSpan = (fanAngEnd - fanAngStart) / arcSegCount;
-  const arcSegGeoms: THREE.RingGeometry[] = [];
-  for (let i = 0; i < arcSegCount; i++) {
-    const segStart = fanAngStart + i * arcSpan + arcSpan * 0.15;
-    const segLen = arcSpan * 0.7;
-    const segGeom = new THREE.RingGeometry(fanRadius - 0.16, fanRadius, 6, 1, segStart, segLen);
-    segGeom.rotateX(-Math.PI / 2);
-    arcSegGeoms.push(segGeom);
-    const segMesh = new THREE.Mesh(segGeom, fanEdgeMat);
-    segMesh.position.y = 0.006;
-    fanFieldGroup.add(segMesh);
-  }
 
   // Crisp 90° right-angle symbol at home plate vertex
   const rightAngleGroup = new THREE.Group();
@@ -230,6 +224,17 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
     szLineMat.dispose();
     guideGeom.dispose();
     guideMat.dispose();
+    gridStrikeZone.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+        obj.geometry.dispose();
+        const mat = obj.material;
+        if (Array.isArray(mat)) {
+          mat.forEach((m) => m.dispose());
+        } else {
+          mat.dispose();
+        }
+      }
+    });
     Object.values(baseRings).forEach((r) => {
       r.geometry.dispose();
       (r.material as THREE.Material).dispose();
@@ -246,12 +251,12 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
     rayGeom.dispose();
     raGeom1.dispose();
     raGeom2.dispose();
-    arcSegGeoms.forEach((g) => g.dispose());
   };
 
   return {
-    setStrikeZoneVisible: (visible: boolean) => {
-      strikeZoneGroup.visible = visible;
+    setStrikeZoneVisible: (mode: StrikeZoneMode) => {
+      strikeZoneGroup.visible = mode === true || mode === "prism";
+      gridStrikeZone.group.visible = mode === "grid";
     },
     setFanFieldHighlight: (visible: boolean) => {
       fanFieldGroup.visible = visible;

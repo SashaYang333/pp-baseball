@@ -24,9 +24,9 @@ export interface Rules3DCanvasProps {
 }
 
 export const UMPIRE_BUBBLE_BASE =
-  "mb-2 rounded-2xl border-2 border-[#1D3557] px-3.5 py-1 text-base font-black tracking-wide shadow-xl";
+  "mb-2 rounded-2xl border-2 border-[#1D3557] px-5 py-2 text-xl font-black tracking-wide shadow-2xl sm:text-2xl";
 export const UMPIRE_TAIL_BASE =
-  "absolute -bottom-2 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#1D3557]";
+  "absolute -bottom-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#1D3557]";
 
 export interface FloatingBadgeItem {
   id: string;
@@ -65,6 +65,10 @@ export interface ActiveActorHandle {
 export interface SceneController {
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
+  baseCamPos: THREE.Vector3;
+  baseCamTarget: THREE.Vector3;
+  hasExplicitMobileOverride: boolean;
+  userHasDragged: boolean;
   targetCamPos: THREE.Vector3;
   targetLookAt: THREE.Vector3;
   hasInitializedCam: boolean;
