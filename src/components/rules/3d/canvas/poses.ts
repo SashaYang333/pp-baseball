@@ -7,6 +7,20 @@ import {
 import { smoothstep01 } from "../actorMotionPresets";
 import { tmpBatDir, tmpHandPos, type ActiveActorHandle } from "./types";
 
+/**
+ * Sets an unarmed base-runner idle pose (even on a `batter` rig that normally grips a bat).
+ */
+export function setRunnerIdlePose(rig: PawnRig): void {
+  setPawnPose(rig, "idle");
+  rig.bodyPivot.rotation.set(0, 0, 0);
+  rig.headGroup.rotation.set(0, 0, 0);
+  rig.leftHandAnchor.position.set(0.37, 0.34, 0.08);
+  rig.leftHandAnchor.rotation.set(0, 0, 0);
+  rig.rightHandAnchor.position.set(-0.37, 0.34, 0.08);
+  rig.rightHandAnchor.rotation.set(0, 0, 0);
+  if (rig.batGroup) rig.batGroup.visible = false;
+}
+
 export function applyThrowPose(
   actor: ActiveActorHandle,
   phase: number,
@@ -71,6 +85,13 @@ function setBatDirFromAngles(out: THREE.Vector3, yaw: number, pitch: number): TH
   return out.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp).normalize();
 }
 
+export interface BatterSwingTarget {
+  /** Normalized horizontal target in strike-zone frame [-1, 1]: -1 inside (near right-handed batter), +1 outside */
+  normX: number;
+  /** Normalized vertical target in strike-zone frame [-1, 1]: -1 low, +1 high */
+  normY: number;
+}
+
 /**
  * Body-driven kinetic-chain batting swing across normalized pitch/hit cycle u ∈ [0, 1):
  * - Stance [0..0.14, 0.80..1): slightly closed stance (-0.16 rad), head locked on pitcher, bat cocked behind right shoulder.
@@ -78,9 +99,19 @@ function setBatDirFromAngles(out: THREE.Vector3, yaw: number, pitch: number): TH
  * - Swing  [0.30..0.54): torso leads first (-0.54 -> +1.96 rad = 143° total rotation!), hands follow,
  *          bat lags into the slot then whips cleanly through (0.02, 0.68, -0.03) at u=0.42 and wraps high over left shoulder.
  * - Follow [0.54..0.80): holds full rotated follow-through, then smoothly returns along chest arc.
+ * Optional `target` bends the swing plane & arm extension for high/low and inside/outside pitches while keeping
+ * the default (no target) identical to Game 1.
  */
-export function applyBatterSwingPose(rig: PawnRig, u: number) {
+export function applyBatterSwingPose(
+  rig: PawnRig,
+  u: number,
+  target?: BatterSwingTarget
+) {
   const { bodyPivot, headGroup } = rig;
+  const nx = target ? THREE.MathUtils.clamp(target.normX, -1, 1) : 0;
+  const ny = target ? THREE.MathUtils.clamp(target.normY, -1, 1) : 0;
+  const lowTilt = -0.12 * Math.min(0, ny);
+  const bodyHeightDelta = 0.02 * ny;
 
   // Key yaw/pitch/hand constants in bodyPivot space
   const STANCE_TORSO_Y = -0.16;
@@ -99,10 +130,12 @@ export function applyBatterSwingPose(rig: PawnRig, u: number) {
   const STANCE_BAT_PITCH = Math.asin(0.84 / Math.hypot(0.38, 0.84, 0.39)); // 0.849 rad
   const COIL_BAT_YAW = Math.atan2(-0.54, -0.4); // -2.207 rad
   const COIL_BAT_PITCH = 0.92; // ~53 deg compact MLB load behind rear shoulder
-  const IMPACT_BAT_YAW = -1.2; // meets (0.02, 0.63, -0.03) squarely at u=0.42
-  const IMPACT_BAT_PITCH = 0.14; // ~8 deg level bat plane across home plate
-  const FINISH_BAT_YAW = 1.75; // +100 deg wrapped cleanly over front shoulder
-  const FINISH_BAT_PITCH = 0.18; // ~10 deg flat, compact follow-through
+  const IMPACT_BAT_YAW = -1.2 + 0.22 * nx; // meets (0.02, 0.63, -0.03) squarely at u=0.42
+  const IMPACT_BAT_PITCH = 0.14 + (ny >= 0 ? 0.24 : 0.34) * ny; // level for mid, steeper/flatter for low/high
+  const FINISH_BAT_YAW = 1.75 + 0.1 * nx; // +100 deg wrapped cleanly over front shoulder
+  const FINISH_BAT_PITCH = 0.18 + 0.16 * ny; // compact follow-through adapted to pitch height
+  const IMPACT_HAND_Y = 0.43 + 0.11 * ny;
+  const FINISH_HAND_Y = 0.44 + 0.05 * ny;
 
   if (u >= 0.14 && u < 0.3) {
     // 1. Compact MLB Load / Coil back onto rear hip while hands stay at chest height
@@ -127,10 +160,10 @@ export function applyBatterSwingPose(rig: PawnRig, u: number) {
     const torsoP = s + 0.38 * s * (1 - s); // 0.595 at impact -> body leads!
     const batP = s - 0.36 * s * (1 - s); // 0.410 at impact -> bat lags behind torso, then whips!
 
-    const torsoY = COIL_TORSO_Y + (FINISH_TORSO_Y - COIL_TORSO_Y) * torsoP;
-    bodyPivot.position.y = 0.015 + 0.02 * torsoP;
+    const torsoY = COIL_TORSO_Y + (FINISH_TORSO_Y - COIL_TORSO_Y) * torsoP - 0.12 * nx * Math.sin(Math.PI * s);
+    bodyPivot.position.y = 0.015 + 0.02 * torsoP + bodyHeightDelta * Math.sin(Math.PI * s * 0.75);
     bodyPivot.rotation.set(
-      0.1 * (1 - torsoP) + 0.04 * torsoP,
+      0.1 * (1 - torsoP) + 0.04 * torsoP + lowTilt * Math.sin(Math.PI * s),
       torsoY,
       -0.06 * (1 - torsoP) + 0.06 * torsoP
     );
@@ -142,9 +175,9 @@ export function applyBatterSwingPose(rig: PawnRig, u: number) {
     headGroup.rotation.set(-0.05 * (1 - s) + 0.02 * s, worldHeadTarget - torsoY, 0);
 
     const hAng = quad3(s, COIL_HAND_ANGLE, 0.5, IMPACT_HAND_ANGLE, FINISH_HAND_ANGLE);
-    const hRad = COIL_HAND_R + 0.095 * Math.sin(Math.PI * s);
-    // Keep hands low at waist/ribcage level (0.40..0.44, well below 0.565 shoulder top) with a flat bat plane
-    const hY = quad3(s, 0.44, 0.5, 0.43, 0.44) - 0.03 * Math.sin(Math.PI * Math.min(1, s * 1.4));
+    const hRad = COIL_HAND_R + (0.095 + 0.075 * nx) * Math.sin(Math.PI * s);
+    // Keep hands at waist/ribcage level adjusted smoothly for pitch height
+    const hY = quad3(s, 0.44, 0.5, IMPACT_HAND_Y, FINISH_HAND_Y) - 0.03 * Math.sin(Math.PI * Math.min(1, s * 1.4));
     tmpHandPos.set(Math.sin(hAng) * hRad, hY, Math.cos(hAng) * hRad);
 
     const bYaw = quad3(batP, COIL_BAT_YAW, 0.41, IMPACT_BAT_YAW, FINISH_BAT_YAW);
@@ -155,8 +188,8 @@ export function applyBatterSwingPose(rig: PawnRig, u: number) {
     // 3. Hold full follow-through cleanly (0.54..0.64), then smoothly reset
     const r = u < 0.64 ? 0 : smoothstep01((u - 0.64) / 0.16);
     const torsoY = FINISH_TORSO_Y + (STANCE_TORSO_Y - FINISH_TORSO_Y) * r;
-    bodyPivot.position.y = 0.035 - 0.005 * r;
-    bodyPivot.rotation.set(0.04 + 0.02 * r, torsoY, 0.06 * (1 - r));
+    bodyPivot.position.y = 0.035 - 0.005 * r + bodyHeightDelta * 0.5 * (1 - r);
+    bodyPivot.rotation.set(0.04 + 0.02 * r + lowTilt * 0.5 * (1 - r), torsoY, 0.06 * (1 - r));
     headGroup.rotation.set(
       0.02 - 0.06 * r,
       1.35 * (1 - r) + 0.74 * r - torsoY,
@@ -165,7 +198,7 @@ export function applyBatterSwingPose(rig: PawnRig, u: number) {
 
     const hAng = FINISH_HAND_ANGLE + (STANCE_HAND_ANGLE - FINISH_HAND_ANGLE) * r;
     const hRad = FINISH_HAND_R + (STANCE_HAND_R - FINISH_HAND_R) * r;
-    tmpHandPos.set(Math.sin(hAng) * hRad, 0.44 - 0.03 * r, Math.cos(hAng) * hRad);
+    tmpHandPos.set(Math.sin(hAng) * hRad, FINISH_HAND_Y + (0.41 - FINISH_HAND_Y) * r, Math.cos(hAng) * hRad);
 
     const bYaw = FINISH_BAT_YAW + (STANCE_BAT_YAW - FINISH_BAT_YAW) * r;
     const bPitch = FINISH_BAT_PITCH + (STANCE_BAT_PITCH - FINISH_BAT_PITCH) * r;

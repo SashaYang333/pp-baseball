@@ -1,0 +1,111 @@
+import Link from "next/link";
+import type {
+  ComicSlide,
+  RuleRichContent,
+  RuleTextPart,
+  RuleTextTone,
+} from "@/data/rules/types";
+
+const TONE_CLASS_MAP: Record<RuleTextTone, string> = {
+  strike: "font-bold text-amber-600",
+  ball: "font-bold text-emerald-600",
+  out: "font-bold text-rose-600",
+  bold: "font-bold text-slate-950",
+  defense: "font-bold text-[#255082]",
+  offense: "font-bold text-[#E63946]",
+  foul: "font-bold text-orange-600",
+};
+
+function splitRichParagraphs(content: RuleRichContent): RuleRichContent[] {
+  if (typeof content === "string") {
+    return content.split("\n");
+  }
+
+  const paragraphs: RuleTextPart[][] = [[]];
+  for (const part of content) {
+    if (typeof part === "string") {
+      const segments = part.split("\n");
+      segments.forEach((seg, i) => {
+        if (i > 0) {
+          paragraphs.push([]);
+        }
+        if (seg) {
+          paragraphs[paragraphs.length - 1].push(seg);
+        }
+      });
+    } else {
+      paragraphs[paragraphs.length - 1].push(part);
+    }
+  }
+  return paragraphs;
+}
+
+export function RuleRichText({ content }: { content: RuleRichContent }) {
+  if (typeof content === "string") {
+    return <>{content}</>;
+  }
+
+  return (
+    <>
+      {content.map((part, idx) =>
+        typeof part === "string" ? (
+          part
+        ) : (
+          <span key={`${part.tone}-${idx}`} className={TONE_CLASS_MAP[part.tone]}>
+            {part.text}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
+interface RuleNarrationProps {
+  narration: RuleRichContent;
+  link?: ComicSlide["link"];
+  firstParagraphClassName: string;
+  nextParagraphClassName: string;
+  lastParagraphExtraClassName?: string;
+}
+
+export function RuleNarration({
+  narration,
+  link,
+  firstParagraphClassName,
+  nextParagraphClassName,
+  lastParagraphExtraClassName = "",
+}: RuleNarrationProps) {
+  const paragraphs = splitRichParagraphs(narration);
+
+  return (
+    <>
+      {paragraphs.map((paragraph, idx) => {
+        const isFirst = idx === 0;
+        const isLast = idx === paragraphs.length - 1;
+        const className = [
+          isFirst ? firstParagraphClassName : nextParagraphClassName,
+          isLast ? lastParagraphExtraClassName : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        return (
+          <p key={idx} className={className}>
+            <RuleRichText content={paragraph} />
+            {isLast && link && (
+              <>
+                {" "}
+                <Link
+                  href={link.href}
+                  className="inline font-semibold text-blue-600 underline decoration-blue-500/55 underline-offset-2 transition hover:text-blue-700"
+                >
+                  {link.label}
+                </Link>
+              </>
+            )}
+          </p>
+        );
+      })}
+    </>
+  );
+}

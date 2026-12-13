@@ -9,43 +9,56 @@ export interface ModuleCardConfig {
   title: string;
   badge: string;
   description: string;
+  ctaLabel?: string;
+  image: string;
+  status: "available" | "coming_soon";
 }
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "首页" },
   { href: "/rules", label: "规则" },
-  { href: "/glossary", label: "术语" },
-  { href: "/quiz", label: "闯关" },
   { href: "/games", label: "小游戏" },
+  { href: "/contact", label: "联系我们" },
 ];
 
 export const MODULE_CARDS: ModuleCardConfig[] = [
   {
     id: "rules",
     href: "/rules",
-    title: "规则启蒙",
-    badge: "核心模块",
-    description: "PPT 互动式渐进学习：先看懂基础总览，再解锁进攻方、防守方与看球进阶名场面。",
-  },
-  {
-    id: "glossary",
-    href: "/glossary",
-    title: "棒球术语",
-    badge: "新增模块",
-    description: "常见看球与解说术语词典，按打击、投球、守备、跑垒分类速查（框架占位）。",
-  },
-  {
-    id: "quiz",
-    href: "/quiz",
-    title: "跑垒闯关",
-    badge: "二期规划",
-    description: "一垒到本垒分阶段答题闯关，边学边测并记录学习进度（框架占位）。",
+    title: "3分钟速通棒球规则",
+    badge: "3D 沙盘",
+    description: "棒球规则并没有那么复杂，进入 3D 沙盘，带你快速了解！",
+    ctaLabel: "去看看 3D 沙盘",
+    image: "/images/home/module-rules.png",
+    status: "available",
   },
   {
     id: "games",
     href: "/games",
-    title: "小游戏实验室",
-    badge: "三期规划",
-    description: "2D 防守跑动战术板与 3D 主审好坏球挑战（框架占位）。",
+    title: "棒球小游戏",
+    badge: "互动体验",
+    description: "光看不练可不够，亲自上场体验打击、投球，甚至当一回主审裁判！",
+    ctaLabel: "进去看看",
+    image: "/images/home/module-games.png",
+    status: "available",
+  },
+  {
+    id: "glossary",
+    href: "/glossary",
+    title: "专业术语",
+    badge: "敬请期待",
+    description: "安打、保送、双杀、高飞牺牲打……把解说常念叨的棒球黑话翻译成人话，以后看球再也不用边看边搜。",
+    image: "/images/home/module-glossary.png",
+    status: "coming_soon",
+  },
+  {
+    id: "quiz",
+    href: "/quiz",
+    title: "进阶场景题",
+    badge: "敬请期待",
+    description:
+      "球一打出去，场上球员各忙各的是在干啥？通过真实比赛局面，带你读懂每一个 Play 。",
+    image: "/images/home/module-quiz.png",
+    status: "coming_soon",
   },
 ];

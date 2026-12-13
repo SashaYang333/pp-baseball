@@ -9,6 +9,7 @@ import {
 import {
   applyBatterSwingPose,
   applyThrowPose,
+  setRunnerIdlePose,
   updateDroppedBatToss,
 } from "../poses";
 import { tmpV3, type ActiveActorHandle, type SyncActorsContext } from "../types";
@@ -62,7 +63,7 @@ export function syncHighlightPlay(
           );
           updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
         } else {
-          if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+          if (actor.rig.pose !== "idle") setRunnerIdlePose(actor.rig);
           actor.rig.root.position.set(FIELD_COORDS.first.x, 0, FIELD_COORDS.first.z);
           actor.rig.root.rotation.y = Math.atan2(
             FIELD_COORDS.second.x - FIELD_COORDS.first.x,
@@ -217,7 +218,7 @@ export function syncHighlightPlay(
       "def-LF": { to: [-4.8, 0, -14.2], start: 0.13, end: 0.44, look: [0, 0, -4] },
       "def-SS": { to: [-2.6, 0, -11.4], start: 0.14, end: 0.44, look: [0.15, 0, -8.95] },
       "def-2B": { to: [0.15, 0, -8.95], start: 0.14, end: 0.42, look: [ballDest[0], 0, ballDest[2]] },
-      "def-1B": { to: [3.8, 0, -5.4], start: 0.14, end: 0.4, look: [4.5, 0, -4.5] },
+      "def-1B": { to: [4.35, 0, -4.95], start: 0.14, end: 0.4, look: [ballDest[0], 0, ballDest[2]] },
     };
     const mv = singleMove[actor.id];
     const ballYaw = Math.atan2(

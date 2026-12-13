@@ -388,7 +388,7 @@ export function createStadiumScoreboard3D(): StadiumScoreboardHandle {
     ctx.restore();
 
     const headline = isGrandSlam ? "GRAND SLAM!" : "HOME RUN!";
-    const chars = isGrandSlam ? ["满", "贯", "炮"] : ["本", "垒", "打"];
+    const chars = isGrandSlam ? ["满", "贯", "炮"] : ["全", "垒", "打"];
 
     // Crisp White / Gold headline with dark outline so it never clashes with background characters
     ctx.save();

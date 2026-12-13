@@ -12,6 +12,7 @@ const CONFETTI_COLORS = ["#E63946", "#F4A261", "#2A9D8F", "#38BDF8", "#FACC15", 
 
 export interface FireworksEffectHandle {
   triggerFireworks: (intensity?: "normal" | "light") => void;
+  clear: () => void;
   update: (dt: number) => void;
   dispose: () => void;
 }
@@ -88,13 +89,22 @@ export function createFireworksEffect(group: THREE.Group): FireworksEffectHandle
     }
   };
 
+  const clear = () => {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      confettiGroup.remove(particles[i].mesh);
+    }
+    particles.length = 0;
+  };
+
   const dispose = () => {
+    clear();
     confettiGeom.dispose();
     confettiMats.forEach((m) => m.dispose());
   };
 
   return {
     triggerFireworks,
+    clear,
     update,
     dispose,
   };

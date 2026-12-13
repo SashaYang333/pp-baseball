@@ -3,6 +3,7 @@ import { calcSwingU } from "../../actorMotionPresets";
 import {
   applyBatterSwingPose,
   applyThrowPose,
+  setRunnerIdlePose,
   updateDroppedBatToss,
 } from "../poses";
 import type { ActiveActorHandle, SyncActorsContext } from "../types";
@@ -144,7 +145,11 @@ export function syncDugoutAndScriptedPath(
   }
 
   actor.rig.root.visible = true;
-  if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+  if (scriptedPath.dropBatOnStart) {
+    if (actor.rig.pose !== "idle") setRunnerIdlePose(actor.rig);
+  } else if (actor.rig.pose !== "idle") {
+    setPawnPose(actor.rig, "idle");
+  }
   const endWp = wps[wps.length - 1];
   actor.rig.root.position.set(endWp[0], endWp[1], endWp[2]);
   if (scriptedPath.lookAtEnd) {

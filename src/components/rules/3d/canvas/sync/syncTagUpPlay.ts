@@ -35,25 +35,18 @@ export function syncTagUpPlay(
       actor.rig.root.position.copy(actor.homePosition);
       actor.rig.root.rotation.y = actor.homeRotationY;
       applyThrowPose(actor, flight.pitchThrowPhase ?? u, 0.24, true);
-    } else if (u < 0.52) {
-      // Back up home plate behind catcher
-      const t = (u - 0.24) / 0.28;
-      const s = t * t * (3 - 2 * t);
-      const backupPos = tmpV3.set(0.9, 0, 1.8);
-      const runYaw = Math.atan2(0.9 - actor.homePosition.x, 1.8 - actor.homePosition.z);
-      if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
-      actor.rig.root.position.lerpVectors(actor.homePosition, backupPos, s);
-      actor.rig.root.rotation.y = lerpAngle(actor.homeRotationY, runYaw, t * 2.5);
-      updatePawnAnimation(actor.rig, elapsed * 1.35, idx * 0.35);
     } else {
-      if (actor.rig.pose !== "action") setPawnPose(actor.rig, "action");
-      actor.rig.root.position.set(0.9, 0, 1.8);
-      const homeYaw = Math.atan2(-0.18 - 0.9, -0.45 - 1.8);
-      actor.rig.root.rotation.y = lerpAngle(
-        Math.atan2(0.9 - actor.homePosition.x, 1.8 - actor.homePosition.z),
-        homeYaw,
-        (u - 0.52) / 0.12
+      setPawnPose(actor.rig, "idle");
+      actor.rig.root.position.copy(actor.homePosition);
+      const lfYaw = Math.atan2(
+        flyTarget[0] - actor.homePosition.x,
+        flyTarget[2] - actor.homePosition.z
       );
+      const homeYaw = Math.atan2(-actor.homePosition.x, -actor.homePosition.z);
+      actor.rig.root.rotation.y =
+        u < throwU
+          ? lerpAngle(actor.homeRotationY, lfYaw, (u - 0.24) / 0.12)
+          : lerpAngle(lfYaw, homeYaw, (u - throwU) / 0.14);
     }
   } else if (actor.rig.role === "batter") {
     actor.handBall.visible = false;
@@ -269,8 +262,8 @@ export function syncTagUpPlay(
       actor.handBall.visible = false;
     }
   } else if (actor.rig.role === "umpire") {
-    if (u < 0.76) {
-      if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+    if (u < 0.64) {
+      setPawnPose(actor.rig, "idle");
       actor.rig.root.rotation.y =
         u < throwU
           ? Math.atan2(
@@ -280,9 +273,9 @@ export function syncTagUpPlay(
           : Math.PI;
     } else {
       // Spread both arms wide horizontally for SAFE! at home plate
-      if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+      setPawnPose(actor.rig, "idle");
       actor.rig.root.rotation.y = Math.PI;
-      applyUmpireSafeGesture(actor.rig, u, 0.76);
+      applyUmpireSafeGesture(actor.rig, u, 0.64);
     }
   } else {
     // Other fielders in Tag-up: CF backs up LF, SS takes cutoff, 3B/2B/1B cover bases, RF shifts to back up

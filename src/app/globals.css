@@ -4,6 +4,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+html:has([data-site-topbar="true"]) {
+  scrollbar-gutter: stable;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -132,5 +136,58 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+@keyframes game-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes game-baseball-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes game-dot-1 {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  20%,
+  90% {
+    opacity: 1;
+  }
+}
+
+@keyframes game-dot-2 {
+  0%,
+  40%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  90% {
+    opacity: 1;
+  }
+}
+
+@keyframes game-dot-3 {
+  0%,
+  65%,
+  100% {
+    opacity: 0;
+  }
+  70%,
+  90% {
+    opacity: 1;
   }
 }

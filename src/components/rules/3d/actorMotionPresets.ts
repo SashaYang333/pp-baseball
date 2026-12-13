@@ -6,7 +6,7 @@ import type { PawnRig } from "@/components/characters/3d";
  * Adjust here to tune swing speed, throw cadence, running cadence, or dugout exits globally.
  */
 export const RULE_ANIM_DEFAULTS = {
-  SWING_CYCLE_SEC: 1.6,
+  SWING_CYCLE_SEC: 1.16,
   SWING_IMPACT_U: 0.42,
   THROW_CYCLE_SEC: 1.16,
   THROW_RELEASE_U: 0.24,

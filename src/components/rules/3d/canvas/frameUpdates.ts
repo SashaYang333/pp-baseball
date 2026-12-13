@@ -362,7 +362,7 @@ export function updateScoreboardAndUmpireBadges(
     const uPhase = ballFlight.cyclePhase;
     const safeBadgeEl = badgeEls["umpire-safe"];
     if (safeBadgeEl) {
-      safeBadgeEl.style.display = uPhase >= 0.76 ? "" : "none";
+      safeBadgeEl.style.display = uPhase >= 0.64 ? "" : "none";
     }
     const outsCount = uPhase >= ballFlight.flyEndU ? 1 : 0;
     const runsCount = uPhase >= 0.62 ? 1 : 0;
