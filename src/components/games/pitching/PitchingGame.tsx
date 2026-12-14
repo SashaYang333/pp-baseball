@@ -517,9 +517,9 @@ export function PitchingGame({ initialDifficulty }: PitchingGameProps) {
         }
       />
 
-      {/* Count HUD positioned above the umpire with space below for call bubbles */}
+      {/* Top Count HUD + Tactical Feedback Banner stacked high above the umpire call bubble */}
       {phase !== "select-pitcher" && (
-        <div className="pointer-events-none absolute inset-x-0 top-[18%] z-20 flex justify-center px-4 sm:top-14">
+        <div className="pointer-events-none absolute inset-x-0 top-20 z-20 flex flex-col items-center gap-3.5 px-4 sm:top-8 sm:gap-4">
           <div className="pointer-events-auto flex items-center gap-3 whitespace-nowrap rounded-full border border-white/20 bg-slate-900/75 px-4 py-2 text-sm text-white shadow-lg backdrop-blur-md sm:gap-4 sm:px-5 sm:py-2.5 sm:text-base">
             <span className="font-mono font-semibold">
               坏{" "}
@@ -553,25 +553,22 @@ export function PitchingGame({ initialDifficulty }: PitchingGameProps) {
               <span>换投</span>
             </button>
           </div>
-        </div>
-      )}
 
-      {/* Lightweight Tactical Pitching Feedback Banner */}
-      {feedbackBanner && phase === "batter-result" && (
-        <div className="pointer-events-none absolute inset-x-0 top-[27%] z-20 flex justify-center px-4 sm:top-28">
-          <div
-            className={`rounded-full px-5 py-2 text-center text-xs font-extrabold shadow-lg backdrop-blur-md transition-all duration-200 sm:px-6 sm:py-2.5 sm:text-sm ${
-              feedbackBanner.tone === "good"
-                ? "border border-emerald-300/60 bg-emerald-500/90 text-white"
-                : feedbackBanner.tone === "bad"
-                  ? "border border-rose-300/60 bg-rose-500/90 text-white"
-                  : feedbackBanner.tone === "warn"
-                    ? "border border-amber-300/75 bg-amber-400/95 text-slate-950"
-                    : "border border-white/20 bg-slate-900/80 text-white"
-            }`}
-          >
-            {feedbackBanner.text}
-          </div>
+          {feedbackBanner && phase === "batter-result" && (
+            <div
+              className={`rounded-full px-6 py-2.5 text-center text-base font-extrabold tracking-wide shadow-lg backdrop-blur-md transition-all duration-200 sm:px-7 sm:py-3 sm:text-lg ${
+                feedbackBanner.tone === "good"
+                  ? "border border-emerald-300/60 bg-emerald-500/90 text-white"
+                  : feedbackBanner.tone === "bad"
+                    ? "border border-rose-300/60 bg-rose-500/90 text-white"
+                    : feedbackBanner.tone === "warn"
+                      ? "border border-amber-300/75 bg-amber-400/95 text-slate-950"
+                      : "border border-white/20 bg-slate-900/80 text-white"
+              }`}
+            >
+              {feedbackBanner.text}
+            </div>
+          )}
         </div>
       )}
 
@@ -909,7 +906,11 @@ export function PitchingGame({ initialDifficulty }: PitchingGameProps) {
           }`}
         >
           {/* Left: Pitch Selector */}
-          <div className="pointer-events-auto flex min-w-0 max-w-md flex-wrap gap-1.5 rounded-2xl border border-white/15 bg-slate-900/80 p-2 backdrop-blur-md sm:max-w-xl">
+          <div
+            className={`pointer-events-auto grid w-fit min-w-0 grid-cols-2 gap-1.5 rounded-2xl border border-white/15 bg-slate-900/80 p-2 backdrop-blur-md ${
+              pitcher.pitches.length === 6 ? "sm:grid-cols-3" : "sm:grid-cols-4"
+            }`}
+          >
             {pitcher.pitches.map((pid) => {
               const spec = PITCH_PHYSICS_CONFIG[pid];
               const actualSpeedKmh = Math.round(spec.speedKmh * pitcher.speedMultiplier);
@@ -928,7 +929,7 @@ export function PitchingGame({ initialDifficulty }: PitchingGameProps) {
                         }
                       : undefined
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed ${
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-left text-xs font-semibold transition disabled:cursor-not-allowed ${
                     active
                       ? "bg-white text-slate-950 shadow"
                       : "border-white/10 bg-slate-800/85 text-slate-200 hover:bg-slate-700"
@@ -936,16 +937,18 @@ export function PitchingGame({ initialDifficulty }: PitchingGameProps) {
                 >
                   <span
                     aria-hidden="true"
-                    className="h-2 w-2 shrink-0 rounded-full"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: spec.color }}
                   />
-                  <span>{spec.name}</span>
-                  <span
-                    className={`font-mono text-[10px] ${
-                      active ? "text-slate-600" : "text-slate-400"
-                    }`}
-                  >
-                    {actualSpeedKmh} km/h
+                  <span className="flex flex-col items-start leading-tight">
+                    <span>{spec.name}</span>
+                    <span
+                      className={`mt-0.5 font-mono text-[10px] font-medium ${
+                        active ? "text-slate-600" : "text-slate-400"
+                      }`}
+                    >
+                      {actualSpeedKmh} km/h
+                    </span>
                   </span>
                 </button>
               );
