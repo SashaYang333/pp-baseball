@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import type { RuleRichContent } from "@/data/rules/types";
+import { RuleRichText } from "./RuleRichText";
 
 export const RULES_TOUR_STORAGE_KEY = "pp-baseball:rules-tour-v1-done";
 export const RULES_TOUR_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (1 month)
@@ -64,7 +66,7 @@ interface TourStepConfig {
   id: string;
   targets: TourTargetSpec[];
   title: string;
-  description: string;
+  description: RuleRichContent;
   isCanvas?: boolean;
 }
 
@@ -73,7 +75,13 @@ const TOUR_STEPS: TourStepConfig[] = [
     id: "chapter-badge",
     targets: [{ targetId: "chapter-badge", padding: 6, radius: 999 }],
     title: "当前篇章",
-    description: "一共分为「4 个篇章」，这里显示你「当前正在阅读的篇章名称」。",
+    description: [
+      "一共分为",
+      { text: "「4 个篇章」", tone: "bold" },
+      "，这里显示你",
+      { text: "「当前正在阅读的篇章名称」", tone: "bold" },
+      "。",
+    ],
   },
   {
     id: "step-progress",
@@ -82,25 +90,49 @@ const TOUR_STEPS: TourStepConfig[] = [
       { targetId: "page-nav", padding: 4, radius: 999 },
     ],
     title: "当前篇章进度",
-    description: "这里显示你在「当前篇章中的页数进度」，点击「上一页 / 下一页」即可翻页。",
+    description: [
+      "这里显示你在",
+      { text: "「当前篇章中的页数进度」", tone: "bold" },
+      "，点击",
+      { text: "「上一页 / 下一页」", tone: "bold" },
+      "即可翻页。",
+    ],
   },
   {
     id: "diamond-runner",
     targets: [{ targetId: "diamond-runner", padding: 6, radius: 14 }],
     title: "进度跑垒图",
-    description: "球员会随着进度进行跑垒，点击任意垒包就能直接「切换篇章」。",
+    description: [
+      "球员会随着进度进行跑垒，",
+      { text: "点击任意垒包", tone: "bold" },
+      "就能直接",
+      { text: "「切换篇章」", tone: "bold" },
+      "。",
+    ],
   },
   {
     id: "slide-content",
     targets: [{ targetId: "slide-content", padding: 8, radius: 14 }],
     title: "本页标题与讲解",
-    description: "这里展示每一页的标题和主要内容，搭配一旁的 3D 球场演示，很快就能看懂。",
+    description: [
+      "这里展示每一页的",
+      { text: "标题和主要内容", tone: "bold" },
+      "，搭配 ",
+      { text: "3D 球场演示", tone: "bold" },
+      "，很快就能看懂。",
+    ],
   },
   {
     id: "stadium-3d",
     targets: [{ targetId: "stadium-3d", padding: 0, radius: 18 }],
     title: "3D 球场沙盘",
-    description: "每一页的 3D 球场演示，你甚至可以「调整舒服的视角来观看」。",
+    description: [
+      "每一页的 ",
+      { text: "3D 球场演示", tone: "bold" },
+      "，你甚至可以",
+      { text: "「调整舒服的视角来观看」", tone: "bold" },
+      "。",
+    ],
     isCanvas: true,
   },
 ];
@@ -626,7 +658,7 @@ function RulesOnboardingTourContent({ onClose }: { onClose: () => void }) {
 
         {/* Description */}
         <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
-          {step.description}
+          <RuleRichText content={step.description} />
         </p>
 
         {/* Footer: Numeric Progress (1/5) + Prev/Next Buttons */}

@@ -21,6 +21,7 @@ export interface Rules3DCanvasProps {
   replayTrigger: number;
   celebrateSignal: number;
   cameraReaderRef?: MutableRefObject<(() => CameraPoseSnapshot | null) | null>;
+  onReady?: () => void;
 }
 
 export const UMPIRE_BUBBLE_BASE =
