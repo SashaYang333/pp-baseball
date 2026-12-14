@@ -115,7 +115,7 @@ export function evaluateAiBatterDecision(ctx: BatterDecisionContext): BatterDeci
     return {
       decision: "hbp",
       isStrikeZone: false,
-      reasonText: "内角失控砸中打者，触身球保送！",
+      reasonText: "触身球保送！",
       feedbackTone: "bad",
     };
   }
@@ -170,17 +170,24 @@ export function evaluateAiBatterDecision(ctx: BatterDecisionContext): BatterDeci
   if (hasLocationMix) deceptionScore += 0.12;
   if (hasTunnelBreak) deceptionScore += 0.16;
 
-  // Predictability penalty when pitcher repeats pitch type or exact location
-  const repeatPenalty = Math.max(0, ctx.repeatCount - 1) * 0.24;
-  const spotPenalty = Math.max(0, sameSpotCount - 1) * 0.14;
-  const predictabilityPenalty = repeatPenalty + spotPenalty;
+  // Predictability penalty: repeating both pitch type AND location is heavily punished;
+  // repeating only pitch type while mixing locations has minimal penalty
+  const pitchRepeatCount = Math.max(0, ctx.repeatCount - 1);
+  const spotRepeatCount = Math.max(0, sameSpotCount - 1);
+  const samePitchAndSpotCount = Math.min(pitchRepeatCount, spotRepeatCount);
+  const isSamePitchAndSpot = samePitchAndSpotCount >= 1;
+
+  const repeatPenalty = pitchRepeatCount * 0.05;
+  const spotPenalty = spotRepeatCount * 0.12;
+  const comboPenalty = samePitchAndSpotCount * 0.28;
+  const predictabilityPenalty = repeatPenalty + spotPenalty + comboPenalty;
 
   // 2. Swing vs Take decision
   if (isWayOutside) {
     return {
       decision: "take",
       isStrikeZone: false,
-      reasonText: isMissed ? "控球失投偏离，坏球" : "偏离好球带太远，打者轻松放掉",
+      reasonText: isMissed ? "投偏了，坏球" : "太偏了，坏球",
       feedbackTone: "neutral",
     };
   }
@@ -212,18 +219,10 @@ export function evaluateAiBatterDecision(ctx: BatterDecisionContext): BatterDeci
 
   if (!didSwing) {
     if (inZone) {
-      let takeReason = "抢到好球，打者目送进垒";
-      if (isCorner && isPerfect) {
-        takeReason = hasSpeedChange
-          ? "速差+边角精准进垒！打者冻僵目送好球"
-          : "边角精准进垒！打者目送好球";
-      } else if (hasLocationMix) {
-        takeReason = "落点切换奏效！打者目送好球";
-      }
       return {
         decision: "take",
         isStrikeZone: true,
-        reasonText: takeReason,
+        reasonText: "好球",
         feedbackTone: "good",
       };
     }
@@ -232,30 +231,39 @@ export function evaluateAiBatterDecision(ctx: BatterDecisionContext): BatterDeci
       decision: "take",
       isStrikeZone: false,
       reasonText: isMissed
-        ? "释放失误投偏，记为坏球"
-        : ctx.repeatCount >= 2
-          ? "同球种引诱被识破，打者忍住没挥"
-          : "打者忍住没追打，坏球",
+        ? "失投偏离，坏球"
+        : isSamePitchAndSpot
+          ? "球路被识破"
+          : "坏球",
       feedbackTone: "neutral",
     };
   }
 
   // 3. Batter swung -> determine Hit vs Whiff vs Foul
-  // Base hit probability is tightly governed by pitch quality & sequencing
+  // Base hit probability is tightly governed by pitch quality, location mixing, and sequencing
+  const hitComboPenalty = samePitchAndSpotCount * 0.34;
+  const hitPitchOnlyPenalty = Math.max(0, pitchRepeatCount - samePitchAndSpotCount) * 0.04;
+  const hitSpotOnlyPenalty = Math.max(0, spotRepeatCount - samePitchAndSpotCount) * 0.12;
+  const hitPredictabilityPenalty = hitComboPenalty + hitPitchOnlyPenalty + hitSpotOnlyPenalty;
+
   let hitProb = 0;
 
   if (isChase) {
-    // Chasing outside the zone almost never yields a base hit
+    // Chasing outside the zone almost never yields a base hit unless same pitch + same spot is spammed
     hitProb = isPerfect || hasTunnelBreak || hasSpeedChange ? 0 : 0.03;
+    if (isSamePitchAndSpot) {
+      hitProb += samePitchAndSpotCount * 0.16;
+    }
   } else if (isCorner) {
-    if (ctx.repeatCount === 1 && sameSpotCount === 1 && !isMissed) {
-      // Non-repeated corner strike with Good/Perfect release: virtually unhittable
+    if (!isSamePitchAndSpot && sameSpotCount === 1 && !isMissed) {
+      // Corner strike in a fresh location with Good/Perfect release: stays very hard to hit even on same pitch type
       hitProb = isPerfect ? 0 : hasSpeedChange || hasLocationMix ? 0 : 0.03;
+      hitProb += hitPitchOnlyPenalty;
     } else if (isMissed) {
-      hitProb = 0.18;
+      hitProb = 0.18 + hitPredictabilityPenalty * 0.5;
     } else {
-      // Repeated corner pitch: batter starts timing it
-      hitProb = Math.min(0.42, repeatPenalty * 0.75 + spotPenalty * 0.5);
+      // Repeated spot or same pitch + same spot on corner: batter starts squaring it up
+      hitProb = Math.min(0.68, hitPredictabilityPenalty);
     }
   } else if (isHeart) {
     // Heart of the zone: moderately higher hit risk (not an automatic hit)
@@ -265,28 +273,28 @@ export function evaluateAiBatterDecision(ctx: BatterDecisionContext): BatterDeci
     } else if (isMissed) {
       hitProb += 0.24; // Missed-release meatball is much easier to square up
     }
-    hitProb += repeatPenalty * 0.75 + spotPenalty * 0.45;
+    hitProb += hitPredictabilityPenalty;
   } else {
     // Mid-zone strike
     hitProb = 0.07;
     if (isPerfect && (hasSpeedChange || hasLocationMix)) hitProb = 0.02;
     if (isMissed) hitProb += 0.18;
-    hitProb += repeatPenalty * 0.7 + spotPenalty * 0.4;
+    hitProb += hitPredictabilityPenalty;
   }
 
-  hitProb = Math.max(0, Math.min(0.68, hitProb));
+  hitProb = Math.max(0, Math.min(0.78, hitProb));
 
   const hitRoll = Math.random();
   if (hitRoll < hitProb) {
-    let hitReason = "球路被抓到，打者敲出安打！";
-    if (ctx.repeatCount >= 2) {
-      hitReason = "连续同球种被锁定，打者敲出安打！";
-    } else if (sameSpotCount >= 2) {
-      hitReason = "连续投向相同位置被识破，敲出安打！";
+    let hitReason = "球路被抓，安打！";
+    if (isSamePitchAndSpot || sameSpotCount >= 2) {
+      hitReason = "球路被抓，安打！";
     } else if (isMissed) {
-      hitReason = "释放失误投进甜区，被敲出安打！";
+      hitReason = "失投红中，安打！";
     } else if (isHeart) {
-      hitReason = "红中球被抓住机会，敲出安打！";
+      hitReason = "红中挨打，安打！";
+    } else if (ctx.repeatCount >= 2) {
+      hitReason = "连续同球种，安打！";
     }
     return {
       decision: "hit",
@@ -310,22 +318,10 @@ export function evaluateAiBatterDecision(ctx: BatterDecisionContext): BatterDeci
   whiffProb = Math.max(0.14, Math.min(0.92, whiffProb));
 
   if (Math.random() < whiffProb) {
-    let whiffReason = "漂亮投球！打者挥棒落空";
-    if (isChase && hasTunnelBreak) {
-      whiffReason = "变化球诱骗奏效！追打坏球挥空";
-    } else if (hasSpeedChange) {
-      whiffReason = "速差配球奏效！打者挥棒落空";
-    } else if (hasPitchMix && hasLocationMix) {
-      whiffReason = "球种+落点组合奏效！诱使挥空";
-    } else if (isCorner && isPerfect) {
-      whiffReason = "边角精准压制！打者挥棒落空";
-    } else if (hasLocationMix) {
-      whiffReason = "内外角/高低差切换成功！挥棒落空";
-    }
     return {
       decision: "whiff",
       isStrikeZone: inZone,
-      reasonText: whiffReason,
+      reasonText: "挥棒落空",
       feedbackTone: "good",
     };
   }
@@ -333,12 +329,7 @@ export function evaluateAiBatterDecision(ctx: BatterDecisionContext): BatterDeci
   return {
     decision: "foul",
     isStrikeZone: inZone,
-    reasonText:
-      ctx.repeatCount >= 2
-        ? "连续同球种被跟上，打者擦棒界外"
-        : isCorner
-          ? "边角压迫出棒，打者擦棒界外"
-          : "打者勉强跟上，擦棒界外",
-    feedbackTone: ctx.repeatCount >= 2 ? "warn" : "neutral",
+    reasonText: "擦棒界外",
+    feedbackTone: isSamePitchAndSpot ? "warn" : "neutral",
   };
 }
