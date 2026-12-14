@@ -61,8 +61,10 @@ export function Rules3DCanvas({
                           : item.kind === "runner" || item.kind === "actor-offense"
                             ? "border border-rose-300/70 bg-[#E63946]/90 text-white"
                             : item.kind === "actor-defense"
-                              ? "border border-sky-300/70 bg-[#255082]/90 text-white"
-                              : "border border-slate-200/80 bg-white/85 text-slate-800"
+                              ? "border border-blue-300/70 bg-[#1D4ED8]/90 text-white"
+                              : item.kind === "actor-umpire"
+                                ? "border border-slate-500/80 bg-slate-900/90 text-white"
+                                : "border border-slate-200/80 bg-white/85 text-slate-800"
                       }`
             }`}
           >

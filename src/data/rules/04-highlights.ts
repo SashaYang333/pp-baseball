@@ -14,10 +14,6 @@ export const HIGHLIGHTS_COMIC_SLIDES: ComicSlide[] = [
       "。",
     ],
     highlight: "打者敲出安打后，跑了几个垒包就是几垒安打；能跑回本垒就是全垒打！",
-    link: {
-      label: "去轰全垒打试试 →",
-      href: "/games/batting?difficulty=easy&from=%2Frules",
-    },
   },
   {
     id: "stealing",

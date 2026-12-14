@@ -39,6 +39,16 @@ export function computeFloatingBadges(choreography: SlideChoreography): Floating
       });
     });
   }
+  if (choreography.fieldBadges) {
+    choreography.fieldBadges.forEach((b) => {
+      list.push({
+        id: `field-${b.id}`,
+        label: b.label,
+        anchor: new THREE.Vector3(b.position[0], b.position[1], b.position[2]),
+        kind: "base",
+      });
+    });
+  }
   if (choreography.runnerPath?.badge) {
     const firstWp = choreography.runnerPath.waypoints[0];
     list.push({
@@ -247,7 +257,7 @@ export function updateScoreboardAndUmpireBadges(
     );
   }
 
-  if (ctrl.actorPaths?.["off-r3"] && ballFlight.active) {
+  if (ctrl.initialScoreboardState.active && ctrl.actorPaths?.["off-r3"] && ballFlight.active) {
     if (ballFlight.cyclePhase >= 0.545) {
       if (!ctrl.isUniformsScoreUpdated) {
         ctrl.scoreboard.setState({

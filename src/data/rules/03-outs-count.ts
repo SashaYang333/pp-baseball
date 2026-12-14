@@ -24,10 +24,6 @@ export const OUTS_COUNT_COMIC_SLIDES: ComicSlide[] = [
       { text: "O=出局", tone: "out" },
       "；攒够 3 个好球即「三振出局」。看直播时，转播画面通常会在本垒板上方标出矩形好球带供参考。",
     ],
-    link: {
-      label: "去当主审试试 →",
-      href: "/games/umpire?difficulty=easy&from=%2Frules",
-    },
   },
   {
     id: "foul-battle",
@@ -87,10 +83,6 @@ export const OUTS_COUNT_COMIC_SLIDES: ComicSlide[] = [
       { text: "三振出局", tone: "bold" },
       "！",
     ],
-    link: {
-      label: "去当投手试试 →",
-      href: "/games/pitching?difficulty=easy&from=%2Frules",
-    },
   },
   {
     id: "fly-out",

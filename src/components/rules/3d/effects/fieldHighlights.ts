@@ -4,12 +4,16 @@ import { FIELD_COORDS } from "@/components/stadium/3d/StadiumField";
 
 export type StrikeZoneMode = boolean | "prism" | "grid";
 
+export type HighlightedSpot =
+  | [number, number, number]
+  | { position: [number, number, number]; color?: string };
+
 export interface FieldHighlightsHandle {
   setStrikeZoneVisible: (mode: StrikeZoneMode) => void;
   setFanFieldHighlight: (visible: boolean) => void;
   setHighlightedBases: (bases: ("home" | "first" | "second" | "third" | "mound")[]) => void;
   setHighlightedSpot: (pos: [number, number, number] | null) => void;
-  setHighlightedSpots: (spots: [number, number, number][]) => void;
+  setHighlightedSpots: (spots: HighlightedSpot[]) => void;
   update: (elapsed: number) => void;
   dispose: () => void;
 }
@@ -116,7 +120,7 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
   const spotlightRing = createBaseRing(new THREE.Vector3(0, 0, 0), 0.44, 0.64, 0.04);
   spotlightRing.visible = false;
   group.add(spotlightRing);
-  const spotlightPool = Array.from({ length: 9 }, () => {
+  const spotlightPool = Array.from({ length: 16 }, () => {
     const r = createBaseRing(new THREE.Vector3(0, 0, 0), 0.44, 0.64, 0.04);
     r.visible = false;
     group.add(r);
@@ -124,6 +128,7 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
   });
 
   // 2b. 90° Fair-Territory Fan Sector Highlight (for 2-1 "fan-field")
+  // Split into distinct Infield (amber) and Outfield (sky-blue) zones along the exact infield dirt arc
   const fanFieldGroup = new THREE.Group();
   fanFieldGroup.position.set(0, 0.032, 0);
   fanFieldGroup.visible = false;
@@ -132,22 +137,70 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
   const fanAngStart = Math.PI * 0.25;
   const fanAngEnd = Math.PI * 0.75;
 
-  const fanShape = new THREE.Shape();
-  fanShape.moveTo(0, 0);
-  fanShape.lineTo(fanRadius * Math.cos(fanAngStart), fanRadius * Math.sin(fanAngStart));
-  fanShape.absarc(0, 0, fanRadius, fanAngStart, fanAngEnd, false);
-  fanShape.closePath();
+  // Exact intersection of infield dirt arc (center (0, 4.5), r = 6.2) with 45° foul lines y = ±x
+  const infieldArcCenterY = 4.5;
+  const infieldArcR = 6.2;
+  const arcX = (9 + Math.sqrt(81 + 8 * (infieldArcR * infieldArcR - infieldArcCenterY * infieldArcCenterY))) / 4;
+  const arcAng1B = Math.atan2(arcX - infieldArcCenterY, arcX);
+  const arcAng3B = Math.PI - arcAng1B;
 
-  const fanGeom = new THREE.ShapeGeometry(fanShape, 48);
-  fanGeom.rotateX(-Math.PI / 2);
-  const fanFillMat = new THREE.MeshBasicMaterial({
-    color: "#FACC15",
+  const infieldShape = new THREE.Shape();
+  infieldShape.moveTo(0, 0);
+  infieldShape.lineTo(arcX, arcX);
+  infieldShape.absarc(0, infieldArcCenterY, infieldArcR, arcAng1B, arcAng3B, false);
+  infieldShape.lineTo(0, 0);
+  infieldShape.closePath();
+
+  const infieldGeom = new THREE.ShapeGeometry(infieldShape, 40);
+  infieldGeom.rotateX(-Math.PI / 2);
+  const infieldFillMat = new THREE.MeshBasicMaterial({
+    color: "#F59E0B",
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.32,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  fanFieldGroup.add(new THREE.Mesh(fanGeom, fanFillMat));
+  fanFieldGroup.add(new THREE.Mesh(infieldGeom, infieldFillMat));
+
+  const outfieldShape = new THREE.Shape();
+  outfieldShape.moveTo(arcX, arcX);
+  outfieldShape.lineTo(fanRadius * Math.cos(fanAngStart), fanRadius * Math.sin(fanAngStart));
+  outfieldShape.absarc(0, 0, fanRadius, fanAngStart, fanAngEnd, false);
+  outfieldShape.lineTo(-arcX, arcX);
+  outfieldShape.absarc(0, infieldArcCenterY, infieldArcR, arcAng3B, arcAng1B, true);
+  outfieldShape.closePath();
+
+  const outfieldGeom = new THREE.ShapeGeometry(outfieldShape, 48);
+  outfieldGeom.rotateX(-Math.PI / 2);
+  const outfieldFillMat = new THREE.MeshBasicMaterial({
+    color: "#38BDF8",
+    transparent: true,
+    opacity: 0.24,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  fanFieldGroup.add(new THREE.Mesh(outfieldGeom, outfieldFillMat));
+
+  // Crisp dividing arc along the infield/outfield boundary
+  const dividerArcGeom = new THREE.RingGeometry(
+    infieldArcR - 0.08,
+    infieldArcR + 0.08,
+    40,
+    1,
+    arcAng1B,
+    arcAng3B - arcAng1B
+  );
+  dividerArcGeom.rotateX(-Math.PI / 2);
+  const dividerArcMat = new THREE.MeshBasicMaterial({
+    color: "#FFFFFF",
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const dividerArcMesh = new THREE.Mesh(dividerArcGeom, dividerArcMat);
+  dividerArcMesh.position.set(0, 0.007, -infieldArcCenterY);
+  fanFieldGroup.add(dividerArcMesh);
 
   const fanEdgeMat = new THREE.MeshBasicMaterial({
     color: "#FEF08A",
@@ -195,7 +248,8 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
     }
 
     if (fanFieldGroup.visible) {
-      fanFillMat.opacity = 0.17 + Math.sin(elapsed * 2.8) * 0.05;
+      infieldFillMat.opacity = 0.29 + Math.sin(elapsed * 2.8) * 0.05;
+      outfieldFillMat.opacity = 0.21 + Math.sin(elapsed * 2.8) * 0.05;
       fanEdgeMat.opacity = 0.78 + Math.sin(elapsed * 2.8) * 0.15;
     }
 
@@ -245,8 +299,12 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
       ring.geometry.dispose();
       (ring.material as THREE.Material).dispose();
     });
-    fanGeom.dispose();
-    fanFillMat.dispose();
+    infieldGeom.dispose();
+    infieldFillMat.dispose();
+    outfieldGeom.dispose();
+    outfieldFillMat.dispose();
+    dividerArcGeom.dispose();
+    dividerArcMat.dispose();
     fanEdgeMat.dispose();
     rayGeom.dispose();
     raGeom1.dispose();
@@ -276,9 +334,12 @@ export function createFieldHighlights(group: THREE.Group): FieldHighlightsHandle
     },
     setHighlightedSpots: (spots) => {
       spotlightPool.forEach((ring, i) => {
-        const pos = spots[i];
-        if (pos) {
+        const spot = spots[i];
+        if (spot) {
+          const pos = Array.isArray(spot) ? spot : spot.position;
+          const color = Array.isArray(spot) ? "#FACC15" : (spot.color ?? "#FACC15");
           ring.position.set(pos[0], pos[1] + 0.04, pos[2]);
+          (ring.material as THREE.MeshBasicMaterial).color.set(color);
           ring.visible = true;
         } else {
           ring.visible = false;

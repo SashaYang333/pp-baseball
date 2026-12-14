@@ -1,13 +1,18 @@
 "use client";
 
-import { useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { Camera, Check, Copy, Trash2 } from "lucide-react";
+import { Camera, Check, Copy, HelpCircle, Trash2 } from "lucide-react";
 import { BaseballLoading } from "@/components/ui/BaseballLoading";
 import type { CameraPoseSnapshot } from "./Rules3DCanvas";
 import { RulesHudDesktop } from "./RulesHudDesktop";
 import { RulesHudMobile } from "./RulesHudMobile";
+import {
+  RulesOnboardingTour,
+  hasSeenRulesTour,
+  markRulesTourSeen,
+} from "./RulesOnboardingTour";
 import { useRulesHudController } from "./useRulesHudController";
 
 const Rules3DCanvas = dynamic(
@@ -186,21 +191,51 @@ export function Rules3DExperience({
   initialStep?: string;
 }) {
   const searchParams = useSearchParams();
+  const [isTourOpen, setIsTourOpen] = useState(false);
+  const autoTourCheckedRef = useRef(false);
+
   const {
     hudProps,
     replayTrigger,
     celebrateSignal,
     cameraReaderRef,
     isDebugMode,
+    expandHud,
   } = useRulesHudController({
     initialSlideId: initialSlideId ?? searchParams.get("s") ?? undefined,
     initialStep: initialStep ?? searchParams.get("p") ?? undefined,
+    disableKeyboardNav: isTourOpen,
   });
+
+  // Auto-open onboarding tour on first visit to /rules (expires after 1 month)
+  useEffect(() => {
+    if (autoTourCheckedRef.current) return;
+    if (hasSeenRulesTour()) {
+      autoTourCheckedRef.current = true;
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      autoTourCheckedRef.current = true;
+      markRulesTourSeen();
+      expandHud();
+      setIsTourOpen(true);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [expandHud]);
+
+  const handleOpenTour = useCallback(() => {
+    expandHud();
+    setIsTourOpen(true);
+  }, [expandHud]);
 
   return (
     <div className="relative flex h-dvh w-full flex-col select-none overflow-hidden bg-sky-50 pt-16 sm:pt-[74px] md:block md:min-h-[580px] md:pt-0">
       {/* 3D Stadium Viewport: fixed height on mobile (above spacer) so flipping slides never resizes 3D */}
-      <div className="relative min-h-0 flex-1 w-full md:h-full">
+      <div
+        data-tour-id="stadium-3d"
+        className="relative min-h-0 flex-1 w-full md:h-full"
+      >
         <Rules3DCanvas
           slideId={hudProps.slide.id}
           replayTrigger={replayTrigger}
@@ -209,10 +244,24 @@ export function Rules3DExperience({
         />
 
         {/* Mobile Touch Hint (top-left of 3D pane, clear of bottom expanding card) */}
-        <div className="pointer-events-none absolute top-2.5 left-3 z-10 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-white/80 px-2.5 py-1 text-xs font-semibold text-[#1D3557] shadow-xs backdrop-blur-md md:hidden">
+        <div
+          data-tour-avoid="camera-hint"
+          className="pointer-events-none absolute top-2.5 left-3 z-10 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-white/80 px-2.5 py-1 text-xs font-semibold text-[#1D3557] shadow-xs backdrop-blur-md md:hidden"
+        >
           <span>单指旋转</span>
           <span>双指缩放</span>
         </div>
+
+        {/* Mobile Replay Tour Button (top-right of 3D pane) */}
+        <button
+          type="button"
+          onClick={handleOpenTour}
+          aria-label="查看操作引导"
+          title="查看操作引导"
+          className="absolute top-2.5 right-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/80 bg-white/85 text-[#1D3557] shadow-xs backdrop-blur-md transition hover:bg-white active:scale-95 md:hidden"
+        >
+          <HelpCircle className="h-4 w-4" />
+        </button>
       </div>
 
       {/* Fixed-height Mobile Spacer: locks 3D viewport height across all slides while card grows upward */}
@@ -239,11 +288,28 @@ export function Rules3DExperience({
       </div>
 
       {/* Desktop Bottom-Center Interactive Hint */}
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[13px] font-semibold text-[#1D3557] shadow-xs backdrop-blur-md md:flex">
+      <div
+        data-tour-avoid="camera-hint"
+        className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[13px] font-semibold text-[#1D3557] shadow-xs backdrop-blur-md md:flex"
+      >
         <span>左键拖拽旋转</span>
         <span>右键拖拽平移</span>
         <span>滚轮缩放</span>
       </div>
+
+      {/* Desktop Bottom-Right Replay Tour Button */}
+      <button
+        type="button"
+        onClick={handleOpenTour}
+        aria-label="查看操作引导"
+        title="查看操作引导"
+        className="absolute right-5 bottom-4 z-20 hidden h-8 w-8 items-center justify-center rounded-full border border-white/80 bg-white/90 text-[#1D3557] shadow-xs backdrop-blur-md transition hover:bg-white hover:shadow-sm active:scale-95 md:inline-flex"
+      >
+        <HelpCircle className="h-4 w-4" />
+      </button>
+
+      {/* First-visit / Replayable Step-by-Step Onboarding Spotlight Tour */}
+      <RulesOnboardingTour open={isTourOpen} onClose={() => setIsTourOpen(false)} />
     </div>
   );
 }
