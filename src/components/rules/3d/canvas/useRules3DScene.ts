@@ -48,6 +48,7 @@ interface UseRules3DSceneParams {
   cameraReaderRef?: MutableRefObject<(() => CameraPoseSnapshot | null) | null>;
   badgeItems: FloatingBadgeItem[];
   badgeElsRef: MutableRefObject<Record<string, HTMLDivElement | null>>;
+  onReady?: () => void;
 }
 
 const BASE_CAMERA_FOV = 42;
@@ -91,8 +92,14 @@ export function useRules3DScene({
   cameraReaderRef,
   badgeItems,
   badgeElsRef,
+  onReady,
 }: UseRules3DSceneParams) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const onReadyRef = useRef(onReady);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   const cameraReaderPropRef = useRef(cameraReaderRef);
   useEffect(() => {
@@ -319,6 +326,7 @@ export function useRules3DScene({
     resizeObserver.observe(container);
 
     let rafId = 0;
+    let readyNotified = false;
     let prevTime = performance.now();
     const startTime = prevTime;
     const projVec = new THREE.Vector3();
@@ -382,6 +390,11 @@ export function useRules3DScene({
 
       controls.update();
       renderer.render(scene, camera);
+
+      if (!readyNotified && ctrl) {
+        readyNotified = true;
+        onReadyRef.current?.();
+      }
 
       projectFloatingBadges(
         ctrl,

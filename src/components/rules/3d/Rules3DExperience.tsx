@@ -191,6 +191,7 @@ export function Rules3DExperience({
   initialStep?: string;
 }) {
   const searchParams = useSearchParams();
+  const [sceneReady, setSceneReady] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const autoTourCheckedRef = useRef(false);
 
@@ -207,9 +208,9 @@ export function Rules3DExperience({
     disableKeyboardNav: isTourOpen,
   });
 
-  // Auto-open onboarding tour on first visit to /rules (expires after 1 month)
+  // Auto-open onboarding tour once the 3D stadium has finished loading & rendering (expires after 1 month)
   useEffect(() => {
-    if (autoTourCheckedRef.current) return;
+    if (!sceneReady || autoTourCheckedRef.current) return;
     if (hasSeenRulesTour()) {
       autoTourCheckedRef.current = true;
       return;
@@ -220,9 +221,9 @@ export function Rules3DExperience({
       markRulesTourSeen();
       expandHud();
       setIsTourOpen(true);
-    }, 320);
+    }, 220);
     return () => window.clearTimeout(timer);
-  }, [expandHud]);
+  }, [expandHud, sceneReady]);
 
   const handleOpenTour = useCallback(() => {
     expandHud();
@@ -241,6 +242,7 @@ export function Rules3DExperience({
           replayTrigger={replayTrigger}
           celebrateSignal={celebrateSignal}
           cameraReaderRef={cameraReaderRef}
+          onReady={() => setSceneReady(true)}
         />
 
         {/* Mobile Touch Hint (top-left of 3D pane, clear of bottom expanding card) */}

@@ -18,6 +18,7 @@ export function Rules3DCanvas({
   replayTrigger,
   celebrateSignal,
   cameraReaderRef,
+  onReady,
 }: Rules3DCanvasProps) {
   const badgeElsRef = useRef<Record<string, HTMLDivElement | null>>({});
   const choreography = SLIDE_CHOREOGRAPHY[slideId];
@@ -32,6 +33,7 @@ export function Rules3DCanvas({
     cameraReaderRef,
     badgeItems,
     badgeElsRef,
+    onReady,
   });
 
   return (
