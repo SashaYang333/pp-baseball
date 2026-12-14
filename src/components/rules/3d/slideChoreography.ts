@@ -14,7 +14,7 @@ export interface PawnActorPreset {
   hasCap?: boolean;
   hasGlove?: boolean;
   badge?: string;
-  badgeKind?: "actor" | "actor-offense" | "actor-defense" | "umpire-speech";
+  badgeKind?: "actor" | "actor-offense" | "actor-defense" | "actor-umpire" | "umpire-speech";
 }
 
 export interface PitchSequenceStep {
@@ -139,6 +139,7 @@ export interface SlideChoreography {
   highlightSpot?: [number, number, number];
   highlightSpots?: [number, number, number][];
   highlightActorIds?: string[];
+  highlightActorByTeam?: boolean;
   ballArc?: BallArcPreset;
   runnerPath?: RunnerPathPreset;
   actorPaths?: Record<string, ActorPathPreset>;
@@ -149,6 +150,7 @@ export interface SlideChoreography {
   celebrateSafe?: boolean;
   celebrateBanner?: { main: string; sub: string };
   baseBadges?: Partial<Record<"home" | "first" | "second" | "third" | "mound", string>>;
+  fieldBadges?: Array<{ id: string; label: string; position: [number, number, number] }>;
 }
 
 const v = (vec: { x: number; y: number; z: number }): [number, number, number] => [
@@ -470,48 +472,7 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
     highlightBases: ["first", "second", "third"],
   },
 
-  "hit-far": {
-    cameraPos: [0, 10.36, 8.95],
-    cameraTarget: [0, 0, -5.22],
-    actors: [
-      ...createFullDefense("idle"),
-      {
-        id: "batter-hr",
-        role: "batter",
-        team: "offense",
-        position: v(FIELD_COORDS.batterRightBox),
-        rotationY: Math.PI * 0.5,
-        pose: "action",
-      },
-    ],
-    ballArc: {
-      kind: "homerun",
-      from: [0, 0.85, 0],
-      to: [3.5, 0.5, -20.5],
-      apexHeight: 7.4,
-      duration: 1.725,
-      cycleDuration: 9.2,
-      hitU: 0.12,
-      watchActorIds: ["def-LF", "def-CF", "def-RF"],
-      color: "#F4A261",
-    },
-    runnerPath: {
-      waypoints: [
-        v(FIELD_COORDS.batterRightBox),
-        FIRST_TUPLE,
-        SECOND_TUPLE,
-        THIRD_TUPLE,
-        HOME_TUPLE,
-      ],
-      duration: 9.2,
-      startU: 0.16,
-      arriveU: 0.78,
-      celebrateUntilU: 0.78,
-      exitTo: [-2.6, 0, 1.8],
-    },
-  },
-
-  uniforms: {
+  "teammate-drive": {
     cameraPos: [0, 10.36, 8.95],
     cameraTarget: [0, 0, -5.22],
     actors: [
@@ -604,6 +565,145 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
         hideAtEnd: true,
       },
     },
+  },
+
+  "hit-far": {
+    cameraPos: [0, 10.36, 8.95],
+    cameraTarget: [0, 0, -5.22],
+    actors: [
+      ...createFullDefense("idle"),
+      {
+        id: "batter-hr",
+        role: "batter",
+        team: "offense",
+        position: v(FIELD_COORDS.batterRightBox),
+        rotationY: Math.PI * 0.5,
+        pose: "action",
+      },
+      {
+        id: "hr-r2",
+        role: "runner",
+        team: "offense",
+        position: [-0.85, 0, -8.15],
+        rotationY: Math.atan2(0.85, 3.65),
+        pose: "idle",
+      },
+      {
+        id: "hr-r3",
+        role: "runner",
+        team: "offense",
+        position: [-3.75, 0, -3.75],
+        rotationY: Math.atan2(3.75, -0.75),
+        pose: "idle",
+      },
+    ],
+    ballArc: {
+      kind: "homerun",
+      from: [0, 0.85, 0],
+      to: [3.5, 0.5, -20.5],
+      apexHeight: 7.4,
+      duration: 1.725,
+      cycleDuration: 9.2,
+      hitU: 0.12,
+      watchActorIds: ["def-LF", "def-CF", "def-RF"],
+      color: "#F4A261",
+    },
+    actorPaths: {
+      "hr-r3": {
+        waypoints: [[-3.75, 0, -3.75], HOME_TUPLE, [-2.6, 0, 1.8]],
+        startU: 0.17,
+        endU: 0.45,
+        hideAtEnd: true,
+      },
+      "hr-r2": {
+        waypoints: [[-0.85, 0, -8.15], THIRD_TUPLE, HOME_TUPLE, [-2.6, 0, 1.8]],
+        startU: 0.17,
+        endU: 0.62,
+        hideAtEnd: true,
+      },
+    },
+    runnerPath: {
+      waypoints: [
+        v(FIELD_COORDS.batterRightBox),
+        FIRST_TUPLE,
+        SECOND_TUPLE,
+        THIRD_TUPLE,
+        HOME_TUPLE,
+      ],
+      duration: 9.2,
+      startU: 0.16,
+      arriveU: 0.78,
+      celebrateUntilU: 0.78,
+      exitTo: [-2.6, 0, 1.8],
+    },
+  },
+
+  uniforms: {
+    cameraPos: [0, 10.36, 8.95],
+    cameraTarget: [0, 0, -5.22],
+    actors: [
+      ...createFullDefense("idle", false, "defense").map((a) => ({
+        ...a,
+        badge: "防守方",
+        badgeKind: "actor-defense" as const,
+      })),
+      {
+        id: "batter",
+        role: "batter",
+        team: "offense",
+        position: v(FIELD_COORDS.batterRightBox),
+        rotationY: Math.PI * 0.5,
+        pose: "action",
+        badge: "进攻方",
+        badgeKind: "actor-offense",
+      },
+      {
+        id: "red-r2",
+        role: "runner",
+        team: "offense",
+        position: [-0.85, 0, -8.15],
+        rotationY: Math.atan2(0.85, 3.65),
+        pose: "idle",
+        badge: "进攻方",
+        badgeKind: "actor-offense",
+      },
+      {
+        id: "red-r3",
+        role: "runner",
+        team: "offense",
+        position: [-3.75, 0, -3.75],
+        rotationY: Math.atan2(3.75, -0.75),
+        pose: "idle",
+        badge: "进攻方",
+        badgeKind: "actor-offense",
+      },
+      {
+        id: "ump-home",
+        role: "umpire",
+        team: "umpire",
+        position: v(FIELD_COORDS.umpire),
+        rotationY: Math.PI,
+        pose: "idle",
+        badge: "裁判",
+        badgeKind: "actor-umpire",
+      },
+    ],
+    highlightActorByTeam: true,
+    highlightActorIds: [
+      "def-P",
+      "def-C",
+      "def-1B",
+      "def-2B",
+      "def-3B",
+      "def-SS",
+      "def-LF",
+      "def-CF",
+      "def-RF",
+      "batter",
+      "red-r2",
+      "red-r3",
+      "ump-home",
+    ],
   },
 
   "nine-innings": {
@@ -789,7 +889,12 @@ export const SLIDE_CHOREOGRAPHY: Record<ComicPanelId, SlideChoreography> = {
     cameraTarget: [0, 0, -8.0],
     actors: [],
     highlightFanField: true,
-    baseBadges: { home: "90° 直角顶点（本垒）", mound: "界内扇形无限延伸" },
+    baseBadges: { home: "90° 直角顶点" },
+    fieldBadges: [
+      { id: "infield", label: "内野", position: [0, 0.72, -5.8] },
+      { id: "outfield", label: "外野", position: [0, 0.72, -13.6] },
+      { id: "fair-extend", label: "界内扇形无限延伸", position: [0, 0.72, -17.8] },
+    ],
   },
 
   "four-bases": {

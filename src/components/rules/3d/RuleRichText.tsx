@@ -11,7 +11,7 @@ const TONE_CLASS_MAP: Record<RuleTextTone, string> = {
   ball: "font-bold text-emerald-600",
   out: "font-bold text-rose-600",
   bold: "font-bold text-slate-950",
-  defense: "font-bold text-[#255082]",
+  defense: "font-bold text-[#1D4ED8]",
   offense: "font-bold text-[#E63946]",
   foul: "font-bold text-orange-600",
 };
@@ -56,6 +56,21 @@ export function RuleRichText({ content }: { content: RuleRichContent }) {
           </span>
         ),
       )}
+    </>
+  );
+}
+
+export function RuleHighlight({ content }: { content: RuleRichContent }) {
+  const lines = splitRichParagraphs(content);
+
+  return (
+    <>
+      {lines.map((line, idx) => (
+        <p key={idx} className={idx > 0 ? "mt-1" : undefined}>
+          <span className="mr-1 text-amber-600">✦</span>
+          <RuleRichText content={line} />
+        </p>
+      ))}
     </>
   );
 }

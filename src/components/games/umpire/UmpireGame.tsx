@@ -40,9 +40,11 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
   const [timeLeft, setTimeLeft] = useState<number>(UMPIRE_GAME_CONFIG.decisionTimeoutSec);
 
   const timersRef = useRef<number[]>([]);
+  const fadeRafRef = useRef<number>(0);
   const clearAllTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
+    cancelAnimationFrame(fadeRafRef.current);
   }, []);
 
   const schedulePitch = useCallback((diff: Difficulty = difficulty) => {
@@ -86,9 +88,22 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
       const tGo = window.setTimeout(() => {
         setCountdown(null);
         if (diff === "hard") {
-          setZoneOpacity(0);
+          const fadeStart = performance.now();
+          const fadeDurationMs = 350;
+          const stepFade = (now: number) => {
+            const p = Math.min(1, (now - fadeStart) / fadeDurationMs);
+            setZoneOpacity(1 - p);
+            if (p < 1) {
+              fadeRafRef.current = requestAnimationFrame(stepFade);
+            } else {
+              setZoneOpacity(0);
+              schedulePitch(diff);
+            }
+          };
+          fadeRafRef.current = requestAnimationFrame(stepFade);
+        } else {
+          schedulePitch(diff);
         }
-        schedulePitch(diff);
       }, 2550);
       timersRef.current.push(t2, t1, tGo);
     },

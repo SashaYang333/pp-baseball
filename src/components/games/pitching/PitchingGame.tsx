@@ -9,7 +9,10 @@ import {
   PITCH_PHYSICS_CONFIG,
   STRIKE_ZONE_CONFIG,
 } from "@/config/games";
-import { evaluateAiBatterDecision } from "@/lib/games/aiBatter";
+import {
+  evaluateAiBatterDecision,
+  type BatterFeedbackTone,
+} from "@/lib/games/aiBatter";
 import { buildPitchTrajectory } from "@/lib/games/pitchPhysics";
 import { gameSfx } from "@/lib/games/soundEffects";
 import type {
@@ -98,6 +101,10 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
   const [batterDecision, setBatterDecision] = useState<PitchingBatterDecision | null>(null);
   const [umpireGesture, setUmpireGesture] = useState<UmpireCallGesture>("idle");
   const [edgeFlash, setEdgeFlash] = useState<EdgeFlashKind>(null);
+  const [feedbackBanner, setFeedbackBanner] = useState<{
+    text: string;
+    tone: BatterFeedbackTone;
+  } | null>(null);
 
   // DBD-style skill-check sweep state: needleDeg 0 -> 360
   // Deterministic initial config avoids SSR hydration mismatch; beginGameWithPitcher randomizes it before play
@@ -108,14 +115,24 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
   const chargeStartRef = useRef<number>(0);
   const chargeRafRef = useRef<number>(0);
   const fadeRafRef = useRef<number>(0);
-  const prevPitchRef = useRef<{ type: PitchTypeId | null; repeat: number }>({
+  const prevPitchRef = useRef<{
+    type: PitchTypeId | null;
+    repeat: number;
+    x: number | null;
+    y: number | null;
+    sameSpotCount: number;
+  }>({
     type: null,
     repeat: 0,
+    x: null,
+    y: null,
+    sameSpotCount: 0,
   });
   const pendingResultRef = useRef<{
     decision: PitchingBatterDecision;
     isStrikeZone: boolean;
     reasonText: string;
+    feedbackTone: BatterFeedbackTone;
     precisionLabel: string;
   } | null>(null);
   const timersRef = useRef<number[]>([]);
@@ -167,10 +184,17 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
       setStrikes(0);
       setStrikeouts(0);
       setEdgeFlash(null);
+      setFeedbackBanner(null);
       setTrajectory(null);
       setBatterDecision(null);
       setUmpireGesture("idle");
-      prevPitchRef.current = { type: null, repeat: 0 };
+      prevPitchRef.current = {
+        type: null,
+        repeat: 0,
+        x: null,
+        y: null,
+        sameSpotCount: 0,
+      };
       setZoneOpacity(1);
       setSkillCheck(createSkillCheckConfig());
       setNeedleDeg(0);
@@ -214,7 +238,13 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
       const nextProfile = PITCHER_ROSTER[pendingPitcherId];
       setPitcherId(pendingPitcherId);
       setSelectedPitch(nextProfile.pitches[0]);
-      prevPitchRef.current = { type: null, repeat: 0 };
+      prevPitchRef.current = {
+        type: null,
+        repeat: 0,
+        x: null,
+        y: null,
+        sameSpotCount: 0,
+      };
       setSkillCheck(createSkillCheckConfig());
       setNeedleDeg(0);
       needleDegRef.current = 0;
@@ -267,9 +297,13 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
         actualY = aimTarget.y + Math.sin(angle) * dist;
       }
 
-      const repeatCount =
-        prevPitchRef.current.type === selectedPitch ? prevPitchRef.current.repeat + 1 : 1;
-      prevPitchRef.current = { type: selectedPitch, repeat: repeatCount };
+      const prev = prevPitchRef.current;
+      const repeatCount = prev.type === selectedPitch ? prev.repeat + 1 : 1;
+      const isSameSpot =
+        prev.x !== null &&
+        prev.y !== null &&
+        Math.hypot(actualX - prev.x, actualY - prev.y) <= 0.16;
+      const sameSpotCount = isSameSpot ? prev.sameSpotCount + 1 : 1;
 
       const aiRes = evaluateAiBatterDecision({
         pitchType: selectedPitch,
@@ -278,9 +312,20 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
         precisionScore,
         balls,
         strikes,
-        previousPitchType: prevPitchRef.current.type,
+        previousPitchType: prev.type,
+        previousX: prev.x,
+        previousY: prev.y,
         repeatCount,
+        sameSpotCount,
       });
+
+      prevPitchRef.current = {
+        type: selectedPitch,
+        repeat: repeatCount,
+        x: actualX,
+        y: actualY,
+        sameSpotCount,
+      };
 
       const pitchBreakMul = pitcher.pitchBreakMultipliers?.[selectedPitch] ?? 1;
       const traj = buildPitchTrajectory({
@@ -292,6 +337,7 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
       });
 
       pendingResultRef.current = { ...aiRes, precisionLabel: "" };
+      setFeedbackBanner(null);
       setBatterDecision(aiRes.decision);
       setUmpireGesture("idle");
       setTrajectory(traj);
@@ -399,10 +445,31 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
     setStrikeouts(nextKs);
     setUmpireGesture(callGesture);
     setEdgeFlash(flash);
+    setFeedbackBanner({
+      text: res.reasonText,
+      tone: res.feedbackTone,
+    });
 
-    const resultHoldMs = res.decision === "hit" || res.decision === "foul" ? 2150 : 1150;
+    // Reset batter memory when a new batter steps up to the plate
+    const batterFinished =
+      res.decision === "hit" ||
+      res.decision === "hbp" ||
+      callGesture === "strikeout" ||
+      callGesture === "walk";
+    if (batterFinished) {
+      prevPitchRef.current = {
+        type: null,
+        repeat: 0,
+        x: null,
+        y: null,
+        sameSpotCount: 0,
+      };
+    }
+
+    const resultHoldMs = res.decision === "hit" || res.decision === "foul" ? 2150 : 1250;
     const t = window.setTimeout(() => {
       setEdgeFlash(null);
+      setFeedbackBanner(null);
       setUmpireGesture("idle");
       if (nextKs >= PITCHING_GAME_CONFIG.targetStrikeouts) {
         gameSfx.playVictoryFanfare();
@@ -481,6 +548,25 @@ export function PitchingGame({ initialDifficulty = "easy" }: PitchingGameProps) 
               <span aria-hidden="true">{pitcher.emoji}</span>
               <span>换投</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Lightweight Tactical Pitching Feedback Banner */}
+      {feedbackBanner && phase === "batter-result" && (
+        <div className="pointer-events-none absolute inset-x-0 top-[27%] z-20 flex justify-center px-4 sm:top-28">
+          <div
+            className={`rounded-full px-5 py-2 text-center text-xs font-extrabold shadow-lg backdrop-blur-md transition-all duration-200 sm:px-6 sm:py-2.5 sm:text-sm ${
+              feedbackBanner.tone === "good"
+                ? "border border-emerald-300/60 bg-emerald-500/90 text-white"
+                : feedbackBanner.tone === "bad"
+                  ? "border border-rose-300/60 bg-rose-500/90 text-white"
+                  : feedbackBanner.tone === "warn"
+                    ? "border border-amber-300/75 bg-amber-400/95 text-slate-950"
+                    : "border border-white/20 bg-slate-900/80 text-white"
+            }`}
+          >
+            {feedbackBanner.text}
           </div>
         </div>
       )}

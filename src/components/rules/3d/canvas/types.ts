@@ -36,6 +36,7 @@ export interface FloatingBadgeItem {
     | "actor"
     | "actor-offense"
     | "actor-defense"
+    | "actor-umpire"
     | "base"
     | "runner"
     | "umpire-out"
@@ -99,6 +100,7 @@ export interface SceneController {
   umpireSafeCall: boolean;
   signAnimation?: "catcher" | "coach";
   highlightActorIds?: string[];
+  highlightActorByTeam?: boolean;
   celebrateBanner?: { main: string; sub: string };
   effects: StadiumEffectsHandle;
   bleachers: ReturnType<typeof createStadiumBleachers3D>;

@@ -346,25 +346,25 @@ export const BATTING_GAME_CONFIG = {
   /** Outfield fence radius matching StadiumField (18.8 - 0.15) */
   outfieldWallRadius: 18.65,
   /** Bat sweet spot normalized width & height relative to strike zone */
-  sweetSpotRadius: 0.115,
-  /** Outer bat contact radius for fouls/weak hits */
-  batContactRadius: 0.24,
+  sweetSpotRadius: 0.165,
+  /** Outer bat contact radius for singles/fouls/weak hits */
+  batContactRadius: 0.35,
   /** Ideal swing timing window around ball crossing plateZ (seconds) */
-  perfectTimingWindowSec: 0.14,
-  goodTimingWindowSec: 0.23,
-  maxSwingWindowSec: 0.3,
+  perfectTimingWindowSec: 0.18,
+  goodTimingWindowSec: 0.28,
+  maxSwingWindowSec: 0.36,
   /** Difficulty pitch behavior (hidden from player) */
   difficulty: {
     easy: {
-      speedScale: 0.88,
-      breakScale: 0.72,
-      strikeProbability: 0.82,
+      speedScale: 0.82,
+      breakScale: 0.65,
+      strikeProbability: 1.0,
       allowedPitches: ["four-seam", "changeup", "curve", "sinker"] as PitchTypeId[],
     },
     hard: {
-      speedScale: 0.96,
-      breakScale: 0.88,
-      strikeProbability: 0.68,
+      speedScale: 0.9,
+      breakScale: 0.8,
+      strikeProbability: 0.85,
       allowedPitches: ALL_PITCH_TYPE_IDS,
     },
   },

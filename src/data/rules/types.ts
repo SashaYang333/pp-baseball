@@ -9,6 +9,7 @@ export type ComicPanelId =
   | "helpers"
   | "square-run"
   | "three-bases"
+  | "teammate-drive"
   | "uniforms"
   | "nine-innings"
   | "offense-vs-defense"

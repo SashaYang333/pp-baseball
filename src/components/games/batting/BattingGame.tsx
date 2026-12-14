@@ -234,7 +234,9 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
     setEdgeFlash("correct");
     setBannerTone("hr");
     setBannerText(
-      evaluation?.isNoDoubter ? "🔥 特大号全垒打！" : "🔥 飞越围墙 全垒打！"
+      evaluation?.isNoDoubter
+        ? "🔥 特大号全垒打！"
+        : `🔥 ${evaluation?.label ?? "飞越围墙 全垒打！"}`
     );
     gameSfx.playSuccessChime();
   }, [evaluation]);

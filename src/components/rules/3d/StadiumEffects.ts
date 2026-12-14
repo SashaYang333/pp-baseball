@@ -1,10 +1,14 @@
 import * as THREE from "three";
 import type { BallArcPreset } from "./slideChoreography";
 import { createBallFlightEngine, type BallFlightSample } from "./effects/ballFlightEngine";
-import { createFieldHighlights, type StrikeZoneMode } from "./effects/fieldHighlights";
+import {
+  createFieldHighlights,
+  type HighlightedSpot,
+  type StrikeZoneMode,
+} from "./effects/fieldHighlights";
 import { createFireworksEffect } from "./effects/fireworks";
 
-export type { BallFlightSample };
+export type { BallFlightSample, HighlightedSpot };
 
 export interface StadiumEffectsHandle {
   group: THREE.Group;
@@ -12,7 +16,7 @@ export interface StadiumEffectsHandle {
   setFanFieldHighlight: (visible: boolean) => void;
   setHighlightedBases: (bases: ("home" | "first" | "second" | "third" | "mound")[]) => void;
   setHighlightedSpot: (pos: [number, number, number] | null) => void;
-  setHighlightedSpots: (spots: [number, number, number][]) => void;
+  setHighlightedSpots: (spots: HighlightedSpot[]) => void;
   setBallArc: (preset: BallArcPreset | null) => void;
   setDynamicFlightEndpoints: (
     forwardFrom: THREE.Vector3,

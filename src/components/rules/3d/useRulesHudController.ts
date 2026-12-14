@@ -67,9 +67,11 @@ function resolveRuleLocation(
 export function useRulesHudController({
   initialSlideId,
   initialStep,
+  disableKeyboardNav = false,
 }: {
   initialSlideId?: string;
   initialStep?: string;
+  disableKeyboardNav?: boolean;
 }) {
   const initialLoc = resolveRuleLocation(initialSlideId, initialStep);
   const [chapterId, setChapterId] = useState<ComicChapterId>(initialLoc.chapterId);
@@ -130,6 +132,10 @@ export function useRulesHudController({
     setIsHudCollapsed((prev) => !prev);
   }, []);
 
+  const expandHud = useCallback(() => {
+    setIsHudCollapsed(false);
+  }, []);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("s") === slide.id && !params.has("p")) return;
@@ -156,13 +162,14 @@ export function useRulesHudController({
   }, []);
 
   useEffect(() => {
+    if (disableKeyboardNav) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft") handlePrev();
       if (e.key === "ArrowRight") handleNext();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handlePrev, handleNext]);
+  }, [disableKeyboardNav, handlePrev, handleNext]);
 
   const stepLabel = `${slideIndex + 1}/${slides.length}`;
   const chapterName = `${chapterIndex + 1}. ${chapter.shortTitle.replace(/^\d+\s+/, "")}`;
@@ -193,5 +200,6 @@ export function useRulesHudController({
     celebrateSignal,
     cameraReaderRef,
     isDebugMode,
+    expandHud,
   };
 }

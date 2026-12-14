@@ -15,7 +15,11 @@ import {
 } from "@/components/stadium/3d/StadiumField";
 import { createStadiumScoreboard3D } from "@/components/stadium/3d/StadiumScoreboard";
 import type { ComicPanelId } from "@/data/rules";
-import { EFFECTS_HMR_KEY, createStadiumEffects3D } from "../StadiumEffects";
+import {
+  EFFECTS_HMR_KEY,
+  createStadiumEffects3D,
+  type HighlightedSpot,
+} from "../StadiumEffects";
 import { getScoreboardStateForSlide } from "../scoreboardCount";
 import type { SlideChoreography } from "../slideChoreography";
 import {
@@ -275,6 +279,7 @@ export function useRules3DScene({
       umpireSafeCall: false,
       signAnimation: undefined,
       highlightActorIds: undefined,
+      highlightActorByTeam: false,
       celebrateBanner: undefined,
       effects,
       bleachers,
@@ -345,11 +350,26 @@ export function useRules3DScene({
         );
 
         if (ctrl.highlightActorIds?.length) {
-          const liveSpots: [number, number, number][] = [];
+          const liveSpots: HighlightedSpot[] = [];
           ctrl.highlightActorIds.forEach((id) => {
             const a = ctrl.activeActors.find((act) => act.id === id);
             if (a && a.rig.root.visible) {
-              liveSpots.push([a.rig.root.position.x, a.rig.root.position.y, a.rig.root.position.z]);
+              const pos: [number, number, number] = [
+                a.rig.root.position.x,
+                a.rig.root.position.y,
+                a.rig.root.position.z,
+              ];
+              if (ctrl.highlightActorByTeam) {
+                const color =
+                  a.team === "defense"
+                    ? "#2563EB"
+                    : a.team === "offense"
+                      ? "#E63946"
+                      : "#111827";
+                liveSpots.push({ position: pos, color });
+              } else {
+                liveSpots.push(pos);
+              }
             }
           });
           ctrl.effects.setHighlightedSpots(liveSpots);
@@ -497,6 +517,7 @@ export function useRules3DScene({
       "helpers",
       "square-run",
       "three-bases",
+      "teammate-drive",
       "hit-far",
       "four-bases",
     ]);
@@ -610,6 +631,7 @@ export function useRules3DScene({
     ctrl.effects.setHighlightedBases(choreography.highlightBases ?? []);
     ctrl.effects.setHighlightedSpot(choreography.highlightSpot ?? null);
     ctrl.highlightActorIds = choreography.highlightActorIds;
+    ctrl.highlightActorByTeam = Boolean(choreography.highlightActorByTeam);
     ctrl.effects.setHighlightedSpots(choreography.highlightSpots ?? []);
     ctrl.effects.setBallArc(choreography.ballArc ?? null);
 

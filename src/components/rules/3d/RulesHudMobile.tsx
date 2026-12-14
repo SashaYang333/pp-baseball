@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { COMIC_CHAPTERS } from "@/data/rules";
 import { MiniDiamondRunner } from "./MiniDiamondRunner";
-import { RuleNarration, RuleRichText } from "./RuleRichText";
+import { RuleHighlight, RuleNarration } from "./RuleRichText";
 import { RulesHudActionButtons } from "./RulesHudActionButtons";
 import type { RulesHudViewProps } from "./useRulesHudController";
 
@@ -24,6 +24,7 @@ export function RulesHudMobile(props: RulesHudViewProps) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 md:hidden">
       <div
+        data-tour-hud="mobile"
         className={`relative flex w-full flex-col border-t-2 border-emerald-500/45 bg-white/96 px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(15,23,42,0.12)] backdrop-blur-md ${
           isHudCollapsed
             ? ""
@@ -31,7 +32,10 @@ export function RulesHudMobile(props: RulesHudViewProps) {
         }`}
       >
         {/* Screen-Centered Progress aligned vertically with Chapter Tag */}
-        <span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 font-mono text-xs font-extrabold tabular-nums text-[#1D3557]">
+        <span
+          data-tour-id="step-progress"
+          className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 font-mono text-xs font-extrabold tabular-nums text-[#1D3557]"
+        >
           {stepLabel}
         </span>
 
@@ -44,7 +48,7 @@ export function RulesHudMobile(props: RulesHudViewProps) {
         ) : (
           /* Floated right 112px Diamond flush with Chapter Tag, with Title & Narration wrapping cleanly around it */
           <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-            <div className="float-right mb-1.5 ml-3">
+            <div data-tour-id="diamond-runner" className="float-right mb-1.5 ml-3">
               <MiniDiamondRunner
                 chapterIndex={chapterIndex}
                 chapters={COMIC_CHAPTERS}
@@ -59,22 +63,32 @@ export function RulesHudMobile(props: RulesHudViewProps) {
               />
             </div>
 
-            <span className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-300/90 px-2.5 py-0.5 text-xs font-extrabold tracking-wide text-[#1D3557] shadow-2xs">
+            <span
+              data-tour-id="chapter-badge"
+              className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-300/90 px-2.5 py-0.5 text-xs font-extrabold tracking-wide text-[#1D3557] shadow-2xs"
+            >
               {chapterName}
             </span>
-            <h2 className="mt-2 text-[15px] font-extrabold leading-[1.4] text-[#1D3557]">
+            <h2
+              data-tour-id="slide-content"
+              className="mt-2 text-[15px] font-extrabold leading-[1.4] text-[#1D3557]"
+            >
               {slide.title}
             </h2>
-            <RuleNarration
-              narration={slide.narration}
-              link={slide.link}
-              firstParagraphClassName="mt-1.5 text-[13px] leading-[1.6] text-slate-700"
-              nextParagraphClassName="mt-1.5 text-[13px] leading-[1.6] text-slate-700"
-            />
+            <div data-tour-id="slide-content">
+              <RuleNarration
+                narration={slide.narration}
+                link={slide.link}
+                firstParagraphClassName="mt-1.5 text-[13px] leading-[1.6] text-slate-700"
+                nextParagraphClassName="mt-1.5 text-[13px] leading-[1.6] text-slate-700"
+              />
+            </div>
             {slide.highlight && (
-              <div className="mt-2 clear-both rounded-xl border border-amber-300/75 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold leading-snug text-[#1D3557]">
-                <span className="mr-1 text-amber-600">✦</span>
-                <RuleRichText content={slide.highlight} />
+              <div
+                data-tour-id="slide-content"
+                className="mt-2 clear-both rounded-xl border border-amber-300/75 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold leading-snug text-[#1D3557]"
+              >
+                <RuleHighlight content={slide.highlight} />
               </div>
             )}
           </div>

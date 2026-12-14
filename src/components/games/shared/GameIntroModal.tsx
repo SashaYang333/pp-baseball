@@ -8,6 +8,7 @@ import {
   PITCHING_GAME_CONFIG,
   UMPIRE_GAME_CONFIG,
 } from "@/config/games";
+import { gameSfx } from "@/lib/games/soundEffects";
 import type { Difficulty, GameId } from "@/lib/games/types";
 
 interface GameIntroModalProps {
@@ -371,7 +372,10 @@ export function GameIntroModal({
         {/* Action Button */}
         <button
           type="button"
-          onClick={onStart}
+          onClick={() => {
+            gameSfx.unlock();
+            onStart();
+          }}
           className={`mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r ${spec.accentClass} py-3 text-sm font-extrabold text-white shadow-lg transition hover:brightness-105 active:scale-[0.99]`}
         >
           <span>{isMidGameHelp ? "继续游戏" : spec.ctaLabel}</span>

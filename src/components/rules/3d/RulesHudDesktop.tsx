@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { COMIC_CHAPTERS } from "@/data/rules";
 import { MiniDiamondRunner } from "./MiniDiamondRunner";
-import { RuleNarration, RuleRichText } from "./RuleRichText";
+import { RuleHighlight, RuleNarration } from "./RuleRichText";
 import { RulesHudActionButtons } from "./RulesHudActionButtons";
 import type { RulesHudViewProps } from "./useRulesHudController";
 
@@ -94,6 +94,7 @@ export function RulesHudDesktop(props: RulesHudViewProps) {
   return (
     <div
       ref={cardRef}
+      data-tour-hud="desktop"
       onPointerDown={handlePointerDown}
       style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
       className={`pointer-events-auto absolute top-20 left-6 flex w-fit max-w-[calc(100%-3rem)] flex-col rounded-2xl border-2 border-emerald-500/45 bg-white/92 p-3.5 shadow-xl backdrop-blur-md ${
@@ -107,10 +108,16 @@ export function RulesHudDesktop(props: RulesHudViewProps) {
           <div className="flex w-fit flex-col">
             {/* Row 1: Highlighted Chapter Tag + Step Progress */}
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-300/90 px-2.5 py-0.5 text-[13px] font-extrabold tracking-wide text-[#1D3557] shadow-2xs">
+              <span
+                data-tour-id="chapter-badge"
+                className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-300/90 px-2.5 py-0.5 text-[13px] font-extrabold tracking-wide text-[#1D3557] shadow-2xs"
+              >
                 {chapterName}
               </span>
-              <span className="font-mono text-xs font-extrabold tabular-nums text-[#1D3557]">
+              <span
+                data-tour-id="step-progress"
+                className="font-mono text-xs font-extrabold tabular-nums text-[#1D3557]"
+              >
                 {stepLabel}
               </span>
             </div>
@@ -136,7 +143,10 @@ export function RulesHudDesktop(props: RulesHudViewProps) {
           {!isHudCollapsed && (
             <>
               <div className="my-2.5 h-px w-full bg-slate-200/80" />
-              <h2 className="w-0 min-w-full text-base font-extrabold leading-snug text-[#1D3557]">
+              <h2
+                data-tour-id="slide-content"
+                className="w-0 min-w-full text-base font-extrabold leading-snug text-[#1D3557]"
+              >
                 {slide.title}
               </h2>
             </>
@@ -145,35 +155,41 @@ export function RulesHudDesktop(props: RulesHudViewProps) {
 
         {/* Top-Right Interactive Baseball Diamond Runner */}
         {!isHudCollapsed && (
-          <MiniDiamondRunner
-            chapterIndex={chapterIndex}
-            chapters={COMIC_CHAPTERS}
-            slideIndex={slideIndex}
-            totalSlides={slides.length}
-            isComplete={isLast}
-            onSelectChapter={(idx) => {
-              const target = COMIC_CHAPTERS[idx];
-              if (target) onSelectChapter(target.id);
-            }}
-          />
+          <div data-tour-id="diamond-runner" className="shrink-0">
+            <MiniDiamondRunner
+              chapterIndex={chapterIndex}
+              chapters={COMIC_CHAPTERS}
+              slideIndex={slideIndex}
+              totalSlides={slides.length}
+              isComplete={isLast}
+              onSelectChapter={(idx) => {
+                const target = COMIC_CHAPTERS[idx];
+                if (target) onSelectChapter(target.id);
+              }}
+            />
+          </div>
         )}
       </div>
 
       {/* Full-width Content & Bottom-Right Collapse Toggle when Expanded */}
       {!isHudCollapsed && (
         <>
-          <RuleNarration
-            narration={slide.narration}
-            link={slide.link}
-            firstParagraphClassName="mt-2.5 w-0 min-w-full text-sm leading-relaxed text-slate-700"
-            nextParagraphClassName="mt-1.5 w-0 min-w-full text-sm leading-relaxed text-slate-700"
-            lastParagraphExtraClassName={slide.highlight ? "" : "pr-16"}
-          />
+          <div data-tour-id="slide-content" className="w-0 min-w-full">
+            <RuleNarration
+              narration={slide.narration}
+              link={slide.link}
+              firstParagraphClassName="mt-2.5 w-full text-sm leading-relaxed text-slate-700"
+              nextParagraphClassName="mt-1.5 w-full text-sm leading-relaxed text-slate-700"
+              lastParagraphExtraClassName={slide.highlight ? "" : "pr-16"}
+            />
+          </div>
           {slide.highlight ? (
             <div className="mt-2 flex w-0 min-w-full items-end gap-2">
-              <div className="min-w-0 flex-1 rounded-xl border border-amber-300/75 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold leading-snug text-[#1D3557]">
-                <span className="mr-1 text-amber-600">✦</span>
-                <RuleRichText content={slide.highlight} />
+              <div
+                data-tour-id="slide-content"
+                className="min-w-0 flex-1 rounded-xl border border-amber-300/75 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold leading-snug text-[#1D3557]"
+              >
+                <RuleHighlight content={slide.highlight} />
               </div>
               <button
                 type="button"

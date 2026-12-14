@@ -15,20 +15,20 @@ export function GameStartCountdown({ count, hint }: GameStartCountdownProps) {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/25 px-4 backdrop-blur-[1px]"
+      className="pointer-events-none fixed inset-0 z-40 flex flex-col items-center justify-start px-4 pt-24 sm:pt-28"
       aria-live="polite"
     >
       <div
         key={count}
-        className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-white/35 bg-slate-900/80 shadow-[0_0_40px_rgba(251,191,36,0.35)] backdrop-blur-md animate-in zoom-in-75 duration-200 sm:h-28 sm:w-28"
+        className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-white/35 bg-slate-900/75 shadow-[0_0_32px_rgba(251,191,36,0.35)] backdrop-blur-md animate-in zoom-in-75 duration-200 sm:h-24 sm:w-24"
       >
-        <span className="bg-gradient-to-b from-white via-amber-100 to-amber-400 bg-clip-text text-5xl font-black tabular-nums text-transparent drop-shadow sm:text-6xl">
+        <span className="bg-gradient-to-b from-white via-amber-100 to-amber-400 bg-clip-text text-4xl font-black tabular-nums text-transparent drop-shadow sm:text-5xl">
           {count}
         </span>
       </div>
 
       {hint && (
-        <div className="mt-4 rounded-full border border-rose-400/45 bg-slate-950/85 px-4 py-1.5 text-center text-xs font-bold text-rose-300 shadow-lg backdrop-blur-md sm:text-sm">
+        <div className="mt-3 rounded-full border border-rose-400/45 bg-slate-950/85 px-4 py-1.5 text-center text-xs font-bold text-rose-300 shadow-lg backdrop-blur-md sm:text-sm">
           {hint}
         </div>
       )}
