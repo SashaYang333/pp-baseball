@@ -3,9 +3,9 @@ set -euo pipefail
 
 # PostgreSQL 每日定时压缩备份脚本（默认保留最近 14 天）
 # 建议通过 root crontab 每日 03:00 执行：
-#   0 3 * * * /opt/pp-baseball/deploy/backup-pg.sh >> /var/log/pp-baseball-backup.log 2>&1
+#   0 3 * * * /opt/ppbaseball/deploy/backup-pg.sh >> /var/log/pp-baseball-backup.log 2>&1
 
-BACKUP_DIR="${BACKUP_DIR:-/opt/pp-baseball/backups}"
+BACKUP_DIR="${BACKUP_DIR:-/opt/ppbaseball/backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 CONTAINER_NAME="${PG_CONTAINER_NAME:-pp-baseball-pg}"
 PG_SUPERUSER="${POSTGRES_USER:-postgres}"

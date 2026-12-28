@@ -8,14 +8,14 @@ set -euo pipefail
 #   1. 开启 4GB Swap（防止 2G 内存突发 OOM）
 #   2. 安装 Docker + Docker Compose v2 插件
 #   3. 配置 Docker 日志轮转上限（防止撑爆 40G 盘）
-#   4. 创建 /opt/pp-baseball 目录结构
+#   4. 创建 /opt/ppbaseball 目录结构
 #   5. 注册每日凌晨 03:00 PostgreSQL 自动压缩备份 cron
 #
 # 执行方式（以 root 身份在 ECS 上运行）：
-#   bash /opt/pp-baseball/deploy/init-ecs.sh
+#   bash /opt/ppbaseball/deploy/init-ecs.sh
 # ==============================================================================
 
-APP_ROOT="/opt/pp-baseball"
+APP_ROOT="/opt/ppbaseball"
 
 if [[ "${EUID}" -ne 0 ]]; then
   echo "[init-ecs] Please run as root (sudo bash $0)"

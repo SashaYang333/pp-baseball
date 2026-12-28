@@ -7,12 +7,12 @@
 ## 2. 首次初始化 ECS（约 5 分钟）
 登录杭州 ECS（root 用户）：
 ```bash
-mkdir -p /opt/pp-baseball
-cd /opt/pp-baseball
+mkdir -p /opt/ppbaseball
+cd /opt/ppbaseball
 ```
-将本仓库的 `docker-compose.yml` 与 `deploy/` 目录上传（或 `git clone`）到 `/opt/pp-baseball`，然后执行：
+将本仓库的 `docker-compose.yml` 与 `deploy/` 目录上传（或 `git clone`）到 `/opt/ppbaseball`，然后执行：
 ```bash
-bash /opt/pp-baseball/deploy/init-ecs.sh
+bash /opt/ppbaseball/deploy/init-ecs.sh
 ```
 接着根据模板创建并填写三份私密环境文件（务必 `chmod 600`）：
 ```bash
@@ -26,7 +26,7 @@ chmod 600 .env.infra .env.prod .env.staging
 ## 3. 首次启动 PostgreSQL 与导入初始数据（Seed）
 1. 先启动 PostgreSQL（会自动创建 `pp_baseball_prod`、`pp_baseball_staging`、`umami` 三个库）：
    ```bash
-   cd /opt/pp-baseball
+   cd /opt/ppbaseball
    docker compose --env-file .env.infra up -d postgres umami
    ```
 2. 在你本地开发电脑通过 SSH 隧道连上线上 PG，一次性执行建表迁移和 Seed 数据导入：
@@ -77,5 +77,5 @@ chmod 600 .env.infra .env.prod .env.staging
   浏览器打开 `http://localhost:3000`（生产）、`http://localhost:3001`（测试）、`http://localhost:3002`（Umami 默认账密 `admin` / `umami`，**首次登录务必立刻改强密码**）。
 * **备案通过后**：
   1. 域名 DNS 添加 A 记录指向 ECS 公网 IP（主域名、`test` 子域名、`stats` 子域名）。
-  2. 修改 `/opt/pp-baseball/.env.infra` 中的 `CADDYFILE_PATH=./deploy/Caddyfile` 及对应域名与 `STAGING_BASIC_AUTH_HASH`。
+  2. 修改 `/opt/ppbaseball/.env.infra` 中的 `CADDYFILE_PATH=./deploy/Caddyfile` 及对应域名与 `STAGING_BASIC_AUTH_HASH`。
   3. 阿里云安全组放行 `80` 和 `443`，执行 `docker compose --env-file .env.infra up -d caddy`，Caddy 自动签发并续期 Let's Encrypt HTTPS 证书。

@@ -5,7 +5,7 @@ set -euo pipefail
 # ECS 零停机/自动探活/自动刷缓存部署脚本（供 GitHub Actions SSH 调用或手动执行）
 #
 # 用法：
-#   bash /opt/pp-baseball/deploy/deploy-on-ecs.sh <prod|staging> <image_tag>
+#   bash /opt/ppbaseball/deploy/deploy-on-ecs.sh <prod|staging> <image_tag>
 #
 # 执行流程：
 #   1. 拉取新镜像
@@ -18,7 +18,7 @@ set -euo pipefail
 
 TARGET_ENV="${1:-}"
 IMAGE_TAG="${2:-}"
-APP_ROOT="${APP_ROOT:-/opt/pp-baseball}"
+APP_ROOT="${APP_ROOT:-/opt/ppbaseball}"
 
 if [[ "${TARGET_ENV}" != "prod" && "${TARGET_ENV}" != "staging" ]]; then
   echo "Usage: $0 <prod|staging> <image_tag>"
