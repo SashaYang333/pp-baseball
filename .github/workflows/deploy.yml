@@ -1,0 +1,123 @@
+name: CI & Deploy to Aliyun ECS
+
+on:
+  pull_request:
+    branches: [main, staging]
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: "Target deployment environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - prod
+
+concurrency:
+  group: pp-baseball-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, Typecheck, Test & Offline Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Run lint, typecheck, and unit tests
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+
+      - name: Verify offline Next.js standalone build (SKIP_DB_PREBUILD=true)
+        env:
+          SKIP_DB_PREBUILD: "true"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm build
+
+  build-and-deploy:
+    name: Build Docker Image & Deploy to ECS
+    needs: verify
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve target environment
+        id: target
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TARGET_ENV="${{ inputs.target_env }}"
+          elif [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            TARGET_ENV="prod"
+          else
+            TARGET_ENV="staging"
+          fi
+          SHORT_SHA="${GITHUB_SHA::12}"
+          echo "env=${TARGET_ENV}" >> "$GITHUB_OUTPUT"
+          echo "sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Aliyun Container Registry (ACR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/pp-baseball:${{ steps.target.outputs.env }}-${{ steps.target.outputs.sha }}
+            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/pp-baseball:${{ steps.target.outputs.env }}-latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            NEXT_PUBLIC_ENABLE_QUIZ=${{ vars.NEXT_PUBLIC_ENABLE_QUIZ || 'false' }}
+            NEXT_PUBLIC_SITE_URL=${{ steps.target.outputs.env == 'prod' && vars.PROD_SITE_URL || vars.STAGING_SITE_URL }}
+            NEXT_PUBLIC_UMAMI_WEBSITE_ID=${{ steps.target.outputs.env == 'prod' && vars.PROD_UMAMI_WEBSITE_ID || vars.STAGING_UMAMI_WEBSITE_ID }}
+            NEXT_PUBLIC_UMAMI_SCRIPT_URL=${{ vars.NEXT_PUBLIC_UMAMI_SCRIPT_URL || '/u/script.js' }}
+            NEXT_PUBLIC_UMAMI_DOMAINS=${{ steps.target.outputs.env == 'prod' && vars.PROD_UMAMI_DOMAINS || '' }}
+
+      - name: Deploy updated image to Hangzhou ECS via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.ECS_HOST }}
+          port: ${{ secrets.ECS_SSH_PORT || 22 }}
+          username: ${{ secrets.ECS_USER }}
+          key: ${{ secrets.ECS_SSH_PRIVATE_KEY }}
+          script: |
+            set -euo pipefail
+            echo "${{ secrets.ACR_PASSWORD }}" | docker login "${{ secrets.ACR_REGISTRY }}" -u "${{ secrets.ACR_USERNAME }}" --password-stdin
+            bash /opt/pp-baseball/deploy/deploy-on-ecs.sh \
+              "${{ steps.target.outputs.env }}" \
+              "${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/pp-baseball:${{ steps.target.outputs.env }}-${{ steps.target.outputs.sha }}"

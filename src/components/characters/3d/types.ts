@@ -1,34 +1,7 @@
 import type * as THREE from "three";
+import type { PawnOptions, PawnPose, PawnRole, PawnTeam } from "@/types/baseball";
 
-export type PawnRole =
-  | "pitcher"
-  | "batter"
-  | "fielder"
-  | "catcher"
-  | "runner"
-  | "umpire"
-  | "spectator";
-
-export type PawnPose = "idle" | "action" | "run" | "celebrate";
-
-export type PawnTeam =
-  | "offense"
-  | "defense"
-  | "umpire"
-  | "spectator-red"
-  | "spectator-navy"
-  | "spectator-white";
-
-export interface PawnOptions {
-  role: PawnRole;
-  team?: PawnTeam;
-  skinColor?: string;
-  pose?: PawnPose;
-  hasBall?: boolean;
-  hasGlove?: boolean;
-  /** Whether the pawn wears a cap/helmet. Defaults to true for players, false for spectators unless specified. */
-  hasCap?: boolean;
-}
+export type { PawnOptions, PawnPose, PawnRole, PawnTeam };
 
 export interface PawnRig {
   root: THREE.Group;

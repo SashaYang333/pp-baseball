@@ -309,8 +309,8 @@ export function GameIntroModal({
   const diffTheme = DIFFICULTY_THEME[difficulty];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-3xl border border-white/15 bg-slate-900/95 p-5 text-white shadow-2xl sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] backdrop-blur-sm">
+      <div className="max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-white/15 bg-slate-900/95 p-5 text-white shadow-2xl sm:p-6">
         {/* Unified Header: Title = 操作介绍, Top-Right = Difficulty Tag */}
         <div className="flex items-start justify-between gap-3">
           <div>

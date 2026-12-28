@@ -1,2 +1,9 @@
 minimumReleaseAgeExclude:
   - lucide-react@1.76.0
+
+allowBuilds:
+  "@prisma/engines": true
+  esbuild: true
+  prisma: true
+  sharp: true
+  unrs-resolver: true

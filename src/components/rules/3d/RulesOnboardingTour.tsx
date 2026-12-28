@@ -1,51 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useCallback, useMemo } from "react";
+import {
+  DEFAULT_TOUR_TTL_MS,
+  SpotlightTour,
+  createTourStorage,
+  expandRect,
+  measureVisibleUnion,
+  rectOverlapArea,
+  type RectBox,
+  type SpotlightLayout,
+  type SpotlightRect,
+  type SpotlightTourStep,
+} from "@/components/shared/SpotlightTour";
 import type { RuleRichContent } from "@/data/rules/types";
+import { trackUmamiEvent } from "@/lib/analytics/umami";
 import { RuleRichText } from "./RuleRichText";
 
 export const RULES_TOUR_STORAGE_KEY = "pp-baseball:rules-tour-v1-done";
-export const RULES_TOUR_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (1 month)
+export const RULES_TOUR_TTL_MS = DEFAULT_TOUR_TTL_MS;
 
-interface RulesTourStorageRecord {
-  seenAt: number;
-  expiresAt: number;
-}
+const rulesTourStorage = createTourStorage(RULES_TOUR_STORAGE_KEY, RULES_TOUR_TTL_MS);
 
 export function hasSeenRulesTour(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const raw = window.localStorage.getItem(RULES_TOUR_STORAGE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as Partial<RulesTourStorageRecord>;
-    if (typeof parsed?.expiresAt === "number" && Date.now() < parsed.expiresAt) {
-      return true;
-    }
-    window.localStorage.removeItem(RULES_TOUR_STORAGE_KEY);
-    return false;
-  } catch {
-    try {
-      window.localStorage.removeItem(RULES_TOUR_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-    return false;
-  }
+  return rulesTourStorage.hasSeen();
 }
 
 export function markRulesTourSeen(): void {
-  if (typeof window === "undefined") return;
-  try {
-    const now = Date.now();
-    const record: RulesTourStorageRecord = {
-      seenAt: now,
-      expiresAt: now + RULES_TOUR_TTL_MS,
-    };
-    window.localStorage.setItem(RULES_TOUR_STORAGE_KEY, JSON.stringify(record));
-  } catch {
-    // Ignore storage errors
-  }
+  rulesTourStorage.markSeen();
 }
 
 type TourTargetId =
@@ -62,20 +44,24 @@ interface TourTargetSpec {
   radius: number;
 }
 
-interface TourStepConfig {
-  id: string;
+interface RulesTourStep extends SpotlightTourStep {
   targets: TourTargetSpec[];
-  title: string;
-  description: RuleRichContent;
+  richDescription: RuleRichContent;
   isCanvas?: boolean;
 }
 
-const TOUR_STEPS: TourStepConfig[] = [
+const RAW_TOUR_STEPS: Array<{
+  id: string;
+  targets: TourTargetSpec[];
+  title: string;
+  richDescription: RuleRichContent;
+  isCanvas?: boolean;
+}> = [
   {
     id: "chapter-badge",
     targets: [{ targetId: "chapter-badge", padding: 6, radius: 999 }],
     title: "当前篇章",
-    description: [
+    richDescription: [
       "一共分为",
       { text: "「4 个篇章」", tone: "bold" },
       "，这里显示你",
@@ -90,7 +76,7 @@ const TOUR_STEPS: TourStepConfig[] = [
       { targetId: "page-nav", padding: 4, radius: 999 },
     ],
     title: "当前篇章进度",
-    description: [
+    richDescription: [
       "这里显示你在",
       { text: "「当前篇章中的页数进度」", tone: "bold" },
       "，点击",
@@ -102,7 +88,7 @@ const TOUR_STEPS: TourStepConfig[] = [
     id: "diamond-runner",
     targets: [{ targetId: "diamond-runner", padding: 6, radius: 14 }],
     title: "进度跑垒图",
-    description: [
+    richDescription: [
       "球员会随着进度进行跑垒，",
       { text: "点击任意垒包", tone: "bold" },
       "就能直接",
@@ -114,7 +100,7 @@ const TOUR_STEPS: TourStepConfig[] = [
     id: "slide-content",
     targets: [{ targetId: "slide-content", padding: 8, radius: 14 }],
     title: "本页标题与讲解",
-    description: [
+    richDescription: [
       "这里展示每一页的",
       { text: "标题和主要内容", tone: "bold" },
       "，搭配 ",
@@ -126,7 +112,7 @@ const TOUR_STEPS: TourStepConfig[] = [
     id: "stadium-3d",
     targets: [{ targetId: "stadium-3d", padding: 0, radius: 18 }],
     title: "3D 球场沙盘",
-    description: [
+    richDescription: [
       "每一页的 ",
       { text: "3D 球场演示", tone: "bold" },
       "，你甚至可以",
@@ -137,74 +123,12 @@ const TOUR_STEPS: TourStepConfig[] = [
   },
 ];
 
-interface RectBox {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-interface SpotlightRect extends RectBox {
-  key: string;
-  radius: number;
-}
-
-interface SpotlightState {
-  spotlights: SpotlightRect[];
+interface RulesSpotlightLayout extends SpotlightLayout {
   hudRect: RectBox | null;
   cameraHintRect: RectBox | null;
-  excludeRect: RectBox | null;
-  viewport: { width: number; height: number };
-  isDesktop: boolean;
 }
 
-function measureVisibleUnion(selector: string): RectBox | null {
-  const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
-  let minLeft = Infinity;
-  let minTop = Infinity;
-  let maxRight = -Infinity;
-  let maxBottom = -Infinity;
-
-  for (const el of nodes) {
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) continue;
-    minLeft = Math.min(minLeft, rect.left);
-    minTop = Math.min(minTop, rect.top);
-    maxRight = Math.max(maxRight, rect.right);
-    maxBottom = Math.max(maxBottom, rect.bottom);
-  }
-
-  if (!Number.isFinite(minLeft)) return null;
-  return {
-    left: minLeft,
-    top: minTop,
-    width: maxRight - minLeft,
-    height: maxBottom - minTop,
-  };
-}
-
-function expandRect(r: RectBox, pad: number): RectBox {
-  return {
-    left: r.left - pad,
-    top: r.top - pad,
-    width: r.width + pad * 2,
-    height: r.height + pad * 2,
-  };
-}
-
-function rectOverlapArea(a: RectBox, b: RectBox): number {
-  const xOverlap = Math.max(
-    0,
-    Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left)
-  );
-  const yOverlap = Math.max(
-    0,
-    Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top)
-  );
-  return xOverlap * yOverlap;
-}
-
-function computeSpotlight(step: TourStepConfig): SpotlightState | null {
+function computeRulesSpotlight(step: RulesTourStep): RulesSpotlightLayout | null {
   if (typeof window === "undefined") return null;
 
   const vw = window.innerWidth;
@@ -295,22 +219,22 @@ function computeSpotlight(step: TourStepConfig): SpotlightState | null {
   };
 }
 
-function pickPopoverPosition({
+function getRulesPopoverLayout({
   step,
   layout,
-  cardWidth,
-  cardHeight,
+  popoverSize,
 }: {
-  step: TourStepConfig;
-  layout: SpotlightState;
-  cardWidth: number;
-  cardHeight: number;
-}): { left: number; top: number } {
+  step: RulesTourStep;
+  layout: RulesSpotlightLayout;
+  popoverSize: { width: number; height: number };
+}): { left: number; top: number; width: number } {
   const { spotlights, hudRect, cameraHintRect, viewport, isDesktop } = layout;
   const primary = spotlights[0];
   const margin = isDesktop ? 16 : 12;
   const topSafe = isDesktop ? 76 : 70;
   const gap = 14;
+  const cardWidth = Math.min(isDesktop ? 324 : 312, viewport.width - margin * 2);
+  const cardHeight = popoverSize.height;
 
   const clampPos = (left: number, top: number) => ({
     left: Math.max(margin, Math.min(viewport.width - cardWidth - margin, left)),
@@ -427,7 +351,7 @@ function pickPopoverPosition({
     };
     const overlap = avoidRects.reduce((sum, r) => sum + rectOverlapArea(box, r), 0);
     if (overlap === 0) {
-      return pos;
+      return { ...pos, width: cardWidth };
     }
     if (overlap < bestOverlap) {
       bestOverlap = overlap;
@@ -435,7 +359,7 @@ function pickPopoverPosition({
     }
   }
 
-  return bestPos;
+  return { ...bestPos, width: cardWidth };
 }
 
 interface RulesOnboardingTourProps {
@@ -444,256 +368,36 @@ interface RulesOnboardingTourProps {
 }
 
 export function RulesOnboardingTour({ open, onClose }: RulesOnboardingTourProps) {
-  if (!open) return null;
-  return <RulesOnboardingTourContent onClose={onClose} />;
-}
-
-function RulesOnboardingTourContent({ onClose }: { onClose: () => void }) {
-  const [stepIndex, setStepIndex] = useState(0);
-  const [layout, setLayout] = useState<SpotlightState | null>(() =>
-    computeSpotlight(TOUR_STEPS[0])
+  const steps = useMemo<RulesTourStep[]>(
+    () =>
+      RAW_TOUR_STEPS.map((s) => ({
+        ...s,
+        description: <RuleRichText content={s.richDescription} />,
+      })),
+    []
   );
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-  const [popoverSize, setPopoverSize] = useState({ width: 320, height: 152 });
 
-  const step = TOUR_STEPS[stepIndex] ?? TOUR_STEPS[0];
-  const isFirstStep = stepIndex === 0;
-  const isLastStep = stepIndex === TOUR_STEPS.length - 1;
-
-  const refreshSpotlight = useCallback(() => {
-    const next = computeSpotlight(step);
-    if (next) setLayout(next);
-  }, [step]);
-
-  // Keep spotlight aligned on resize, scroll, or late layout shifts
-  useEffect(() => {
-    const rafId = window.requestAnimationFrame(refreshSpotlight);
-    window.addEventListener("resize", refreshSpotlight);
-    window.addEventListener("scroll", refreshSpotlight, true);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", refreshSpotlight);
-      window.removeEventListener("scroll", refreshSpotlight, true);
-    };
-  }, [refreshSpotlight]);
-
-  // Measure popover card dimensions so placement never clips viewport or target UI
-  useLayoutEffect(() => {
-    if (!popoverRef.current) return;
-    const rect = popoverRef.current.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      setPopoverSize((prev) =>
-        Math.abs(prev.width - rect.width) > 2 || Math.abs(prev.height - rect.height) > 2
-          ? { width: rect.width, height: rect.height }
-          : prev
-      );
-    }
-  }, [stepIndex, layout?.viewport.width]);
-
-  const handleFinish = useCallback(() => {
-    markRulesTourSeen();
-    onClose();
-  }, [onClose]);
-
-  const goToStep = useCallback((nextIndex: number) => {
-    const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, nextIndex));
-    const nextStep = TOUR_STEPS[clamped] ?? TOUR_STEPS[0];
-    const nextLayout = computeSpotlight(nextStep);
-    setStepIndex(clamped);
-    if (nextLayout) setLayout(nextLayout);
-  }, []);
-
-  const handleNext = useCallback(() => {
-    if (isLastStep) {
-      handleFinish();
-    } else {
-      goToStep(stepIndex + 1);
-    }
-  }, [goToStep, handleFinish, isLastStep, stepIndex]);
-
-  const handlePrev = useCallback(() => {
-    goToStep(stepIndex - 1);
-  }, [goToStep, stepIndex]);
-
-  // Keyboard navigation while tour is active
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        handleFinish();
-      } else if (e.key === "ArrowRight" || e.key === "Enter") {
-        e.preventDefault();
-        handleNext();
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        handlePrev();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleFinish, handleNext, handlePrev]);
-
-  if (!layout) return null;
-
-  const { spotlights, excludeRect, viewport, isDesktop } = layout;
-  const margin = isDesktop ? 16 : 12;
-  const cardWidth = Math.min(isDesktop ? 324 : 312, viewport.width - margin * 2);
-  const cardHeight = popoverSize.height;
-
-  const { left: popLeft, top: popTop } = pickPopoverPosition({
-    step,
-    layout,
-    cardWidth,
-    cardHeight,
-  });
+  const handleFinish = useCallback(
+    (reason?: "complete" | "skip") => {
+      markRulesTourSeen();
+      trackUmamiEvent("rules_tour_action", {
+        action: reason === "complete" ? "complete" : "skip",
+      });
+      onClose();
+    },
+    [onClose]
+  );
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`操作引导：${step.title}`}
-      className="fixed inset-0 z-50 select-none"
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-    >
-      {/* Translucent Dark Backdrop with SVG Spotlight Cutouts */}
-      <svg
-        width={viewport.width}
-        height={viewport.height}
-        className="pointer-events-auto fixed inset-0 h-full w-full"
-        aria-hidden="true"
-      >
-        <defs>
-          <mask id="rules-tour-spotlight-mask">
-            {/* White = masked backdrop visible (dark) */}
-            <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="white" />
-            {/* Black = cutout holes (highlighted bright elements) */}
-            {spotlights.map((spot) => {
-              const rx = Math.min(spot.radius, spot.width / 2, spot.height / 2);
-              return (
-                <rect
-                  key={spot.key}
-                  x={spot.left}
-                  y={spot.top}
-                  width={spot.width}
-                  height={spot.height}
-                  rx={rx}
-                  ry={rx}
-                  fill="black"
-                />
-              );
-            })}
-            {/* On Desktop Step 5 (3D Canvas), re-dim the floating HUD card so 3D stays the hero */}
-            {excludeRect && (
-              <rect
-                x={excludeRect.left}
-                y={excludeRect.top}
-                width={excludeRect.width}
-                height={excludeRect.height}
-                rx={18}
-                ry={18}
-                fill="white"
-              />
-            )}
-          </mask>
-        </defs>
-        <rect
-          x="0"
-          y="0"
-          width={viewport.width}
-          height={viewport.height}
-          fill="rgba(15, 23, 42, 0.72)"
-          mask="url(#rules-tour-spotlight-mask)"
-        />
-      </svg>
-
-      {/* Luminous Spotlight Highlight Rings */}
-      {spotlights.map((spot) => {
-        const rx = Math.min(spot.radius, spot.width / 2, spot.height / 2);
-        return (
-          <div
-            key={spot.key}
-            aria-hidden="true"
-            className="pointer-events-none fixed"
-            style={{
-              left: spot.left,
-              top: spot.top,
-              width: spot.width,
-              height: spot.height,
-              borderRadius: rx,
-              boxShadow:
-                "0 0 0 2px rgba(255, 255, 255, 0.96), 0 0 0 5px rgba(251, 191, 36, 0.45), 0 12px 32px rgba(15, 23, 42, 0.32)",
-            }}
-          />
-        );
-      })}
-
-      {/* Step Popover Card */}
-      <div
-        ref={popoverRef}
-        style={{
-          left: popLeft,
-          top: popTop,
-          width: cardWidth,
-        }}
-        className="pointer-events-auto fixed rounded-2xl border border-slate-200/90 bg-white p-4 text-left shadow-[0_20px_50px_rgba(15,23,42,0.28)]"
-      >
-        {/* Header: Title + Close Icon */}
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-[15px] font-extrabold leading-snug text-[#1D3557]">
-            {step.title}
-          </h3>
-
-          <button
-            type="button"
-            onClick={handleFinish}
-            aria-label="关闭引导"
-            title="关闭引导"
-            className="-mt-0.5 -mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Description */}
-        <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
-          <RuleRichText content={step.description} />
-        </p>
-
-        {/* Footer: Numeric Progress (1/5) + Prev/Next Buttons */}
-        <div className="mt-3.5 flex items-center justify-between gap-2">
-          <span className="font-mono text-xs font-extrabold tabular-nums text-slate-400">
-            <span className="text-[#1D3557]">{stepIndex + 1}</span>/{TOUR_STEPS.length}
-          </span>
-
-          <div className="flex items-center gap-1.5">
-            {!isFirstStep && (
-              <button
-                type="button"
-                onClick={handlePrev}
-                className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-[#1D3557] transition hover:bg-slate-50 active:scale-95"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                <span>上一步</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleNext}
-              className={`inline-flex items-center gap-0.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition active:scale-95 ${
-                isLastStep
-                  ? "bg-emerald-600 hover:bg-emerald-700"
-                  : "bg-[#1D3557] hover:bg-[#162944]"
-              }`}
-            >
-              <span>{isLastStep ? "开始体验" : "下一步"}</span>
-              {!isLastStep && <ChevronRight className="h-3.5 w-3.5" />}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <SpotlightTour
+      open={open}
+      steps={steps}
+      computeLayout={computeRulesSpotlight}
+      getPopoverLayout={getRulesPopoverLayout}
+      onFinish={handleFinish}
+      finishLabel="开始体验"
+      zIndexClassName="z-50"
+      ariaLabelPrefix="操作引导"
+    />
   );
 }

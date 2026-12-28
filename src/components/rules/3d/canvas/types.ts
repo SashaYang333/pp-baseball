@@ -43,6 +43,10 @@ export interface FloatingBadgeItem {
     | "umpire-out"
     | "umpire-safe"
     | "umpire-speech";
+  visibleFromU?: number;
+  visibleUntilU?: number;
+  altLabel?: string;
+  altLabelFromU?: number;
 }
 
 export interface ActiveRunnerState {
@@ -110,6 +114,7 @@ export interface SceneController {
   isHomeRunScreenOn: boolean;
   isUniformsScoreUpdated: boolean;
   lastPitchSeqKey: string;
+  lastCyclePhase?: number;
 }
 
 export interface SyncActorsContext {

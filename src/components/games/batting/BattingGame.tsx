@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Flame } from "lucide-react";
 import type { BatterSwingTarget } from "@/components/rules/3d/canvas/poses";
 import { BATTING_GAME_CONFIG, STRIKE_ZONE_CONFIG } from "@/config/games";
+import { trackUmamiEvent } from "@/lib/analytics/umami";
 import { evaluateSwing, type BattingEvaluation } from "@/lib/games/battingJudge";
 import { useCameraDebug } from "@/lib/games/cameraDebug";
 import { buildPitchTrajectory, randomPitchTarget } from "@/lib/games/pitchPhysics";
+import { submitGameRecord } from "@/lib/games/recordsClient";
 import { gameSfx } from "@/lib/games/soundEffects";
 import type { Difficulty, PitchTrajectory } from "@/lib/games/types";
 import { GameCanvasSkeleton } from "../shared/GameCanvasSkeleton";
@@ -15,6 +17,7 @@ import { GameIntroModal } from "../shared/GameIntroModal";
 import { GameResultModal, ResultDifficultyLabel } from "../shared/GameResultModal";
 import { GameShell, type EdgeFlashKind } from "../shared/GameShell";
 import { GameStartCountdown } from "../shared/GameStartCountdown";
+import { useGameCountdown } from "../shared/useGameCountdown";
 import type { BattingPhase } from "./BattingCanvas";
 
 const BattingCanvas = dynamic(
@@ -31,7 +34,7 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
   const [sceneReady, setSceneReady] = useState(false);
   const [difficulty] = useState<Difficulty>(initialDifficulty);
   const [introMode, setIntroMode] = useState<"initial" | "help" | null>("initial");
-  const [countdown, setCountdown] = useState<number | null>(null);
+  const { countdown, startCountdown, scheduleTimeout, clearTimers } = useGameCountdown();
   const [phase, setPhase] = useState<BattingPhase>("intro");
   const [trajectory, setTrajectory] = useState<PitchTrajectory | null>(null);
   const [isHoldingBat, setIsHoldingBat] = useState(false);
@@ -51,14 +54,10 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
     y: STRIKE_ZONE_CONFIG.centerY,
   });
   const homeRunsRef = useRef(0);
+  const swingsRef = useRef(0);
+  const roundStartMsRef = useRef(0);
   const timingRef = useRef(-999);
-  const timersRef = useRef<number[]>([]);
   const interactionLayerRef = useRef<HTMLDivElement>(null);
-
-  const clearTimers = useCallback(() => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
-  }, []);
 
   const queueNextPitch = useCallback((diff: Difficulty) => {
     const cfg = BATTING_GAME_CONFIG.difficulty[diff];
@@ -91,9 +90,15 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
   }, []);
 
   const resetGame = useCallback(
-    (diff: Difficulty) => {
+    (diff: Difficulty, isRetry = false) => {
       clearTimers();
       homeRunsRef.current = 0;
+      swingsRef.current = 0;
+      roundStartMsRef.current = performance.now();
+      if (isRetry) {
+        trackUmamiEvent("game_retry", { gameId: "batting", difficulty: diff });
+      }
+      trackUmamiEvent("game_start", { gameId: "batting", difficulty: diff });
       setSwings(0);
       setHomeRuns(0);
       setUmpireGesture("idle");
@@ -108,24 +113,14 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
         y: STRIKE_ZONE_CONFIG.centerY,
       };
       setPhase("intro");
-      setCountdown(3);
-
-      const t2 = window.setTimeout(() => setCountdown(2), 850);
-      const t1 = window.setTimeout(() => setCountdown(1), 1700);
-      const tStart = window.setTimeout(() => {
-        setCountdown(null);
-        queueNextPitch(diff);
-      }, 2550);
-      timersRef.current.push(t2, t1, tStart);
+      startCountdown({
+        onComplete: () => {
+          queueNextPitch(diff);
+        },
+      });
     },
-    [clearTimers, queueNextPitch]
+    [clearTimers, queueNextPitch, startCountdown]
   );
-
-  useEffect(() => {
-    return () => {
-      clearTimers();
-    };
-  }, [clearTimers]);
 
   const handleCloseIntro = useCallback(() => {
     const wasInitial = introMode === "initial";
@@ -186,7 +181,8 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
       timingErrorSec: timingRef.current,
     });
 
-    setSwings((prev) => prev + 1);
+    swingsRef.current += 1;
+    setSwings(swingsRef.current);
     setEvaluation(evalResult);
 
     if (evalResult.outcome === "whiff") {
@@ -221,11 +217,10 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
       setBannerTone("good");
       setBannerText("好选！");
     }
-    const tNext = window.setTimeout(() => {
+    scheduleTimeout(() => {
       queueNextPitch(difficulty);
     }, 1750);
-    timersRef.current.push(tNext);
-  }, [phase, trajectory, difficulty, queueNextPitch]);
+  }, [phase, trajectory, difficulty, queueNextPitch, scheduleTimeout]);
 
   const handleHomeRunCleared = useCallback(() => {
     const nextHr = homeRunsRef.current + 1;
@@ -246,16 +241,30 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
     setBannerTone("default");
     setBannerText("");
     if (homeRunsRef.current >= BATTING_GAME_CONFIG.targetHomeRuns) {
+      const durationMs = Math.max(500, Math.round(performance.now() - roundStartMsRef.current));
       gameSfx.playVictoryFanfare();
+      trackUmamiEvent("game_finish", {
+        gameId: "batting",
+        difficulty,
+        outcome: "won",
+        durationSec: Math.round(durationMs / 1000),
+      });
+      submitGameRecord({
+        gameId: "batting",
+        difficulty,
+        outcome: "won",
+        score: homeRunsRef.current,
+        attempts: swingsRef.current,
+        durationMs,
+      });
       setPhase("won");
     } else {
       setPhase("intro");
-      const tNext = window.setTimeout(() => {
+      scheduleTimeout(() => {
         queueNextPitch(difficulty);
       }, 900);
-      timersRef.current.push(tNext);
     }
-  }, [difficulty, queueNextPitch]);
+  }, [difficulty, queueNextPitch, scheduleTimeout]);
 
   return (
     <GameShell
@@ -356,7 +365,7 @@ export function BattingGame({ initialDifficulty = "easy" }: BattingGameProps) {
               下轰出了 {BATTING_GAME_CONFIG.targetHomeRuns} 支全垒打！本次共挥棒 {swings} 次。
             </>
           }
-          onRetry={() => resetGame(difficulty)}
+          onRetry={() => resetGame(difficulty, true)}
           onBackToLobby={() => {
             clearTimers();
             setPhase("intro");

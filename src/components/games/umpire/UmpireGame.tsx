@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Heart, CheckCircle2 } from "lucide-react";
 import { ALL_PITCH_TYPE_IDS, UMPIRE_GAME_CONFIG } from "@/config/games";
+import { trackUmamiEvent } from "@/lib/analytics/umami";
 import { planUmpireBatterSwing, type UmpireBatterSwingPlan } from "@/lib/games/aiBatter";
 import { buildPitchTrajectory, randomPitchTarget } from "@/lib/games/pitchPhysics";
+import { submitGameRecord } from "@/lib/games/recordsClient";
 import { gameSfx } from "@/lib/games/soundEffects";
 import type { Difficulty, PitchTrajectory } from "@/lib/games/types";
 import { GameCanvasSkeleton } from "../shared/GameCanvasSkeleton";
@@ -13,6 +15,7 @@ import { GameIntroModal } from "../shared/GameIntroModal";
 import { GameResultModal, ResultDifficultyLabel } from "../shared/GameResultModal";
 import { GameShell, type EdgeFlashKind } from "../shared/GameShell";
 import { GameStartCountdown } from "../shared/GameStartCountdown";
+import { useGameCountdown } from "../shared/useGameCountdown";
 import type { UmpirePhase } from "./UmpireCanvas";
 
 const UmpireCanvas = dynamic(
@@ -28,7 +31,7 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
   const [sceneReady, setSceneReady] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty>(initialDifficulty);
   const [introMode, setIntroMode] = useState<"initial" | "help" | null>("initial");
-  const [countdown, setCountdown] = useState<number | null>(null);
+  const { countdown, startCountdown, scheduleTimeout, clearTimers } = useGameCountdown();
   const [phase, setPhase] = useState<UmpirePhase>("intro");
   const [correctCount, setCorrectCount] = useState(0);
   const [mistakes, setMistakes] = useState(0);
@@ -39,13 +42,12 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
   const [edgeFlash, setEdgeFlash] = useState<EdgeFlashKind>(null);
   const [timeLeft, setTimeLeft] = useState<number>(UMPIRE_GAME_CONFIG.decisionTimeoutSec);
 
-  const timersRef = useRef<number[]>([]);
   const fadeRafRef = useRef<number>(0);
+  const roundStartMsRef = useRef<number>(0);
   const clearAllTimers = useCallback(() => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
+    clearTimers();
     cancelAnimationFrame(fadeRafRef.current);
-  }, []);
+  }, [clearTimers]);
 
   const schedulePitch = useCallback((diff: Difficulty = difficulty) => {
     setUmpireGesture("idle");
@@ -72,8 +74,13 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
   }, [difficulty]);
 
   const startRound = useCallback(
-    (diff: Difficulty) => {
+    (diff: Difficulty, isRetry = false) => {
       clearAllTimers();
+      roundStartMsRef.current = performance.now();
+      if (isRetry) {
+        trackUmamiEvent("game_retry", { gameId: "umpire", difficulty: diff });
+      }
+      trackUmamiEvent("game_start", { gameId: "umpire", difficulty: diff });
       setDifficulty(diff);
       setCorrectCount(0);
       setMistakes(0);
@@ -81,40 +88,36 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
       setUmpireGesture("idle");
       setZoneOpacity(1);
       setPhase("intro");
-      setCountdown(3);
-
-      const t2 = window.setTimeout(() => setCountdown(2), 850);
-      const t1 = window.setTimeout(() => setCountdown(1), 1700);
-      const tGo = window.setTimeout(() => {
-        setCountdown(null);
-        if (diff === "hard") {
-          const fadeStart = performance.now();
-          const fadeDurationMs = 350;
-          const stepFade = (now: number) => {
-            const p = Math.min(1, (now - fadeStart) / fadeDurationMs);
-            setZoneOpacity(1 - p);
-            if (p < 1) {
-              fadeRafRef.current = requestAnimationFrame(stepFade);
-            } else {
-              setZoneOpacity(0);
-              schedulePitch(diff);
-            }
-          };
-          fadeRafRef.current = requestAnimationFrame(stepFade);
-        } else {
-          schedulePitch(diff);
-        }
-      }, 2550);
-      timersRef.current.push(t2, t1, tGo);
+      startCountdown({
+        onComplete: () => {
+          if (diff === "hard") {
+            const fadeStart = performance.now();
+            const fadeDurationMs = 350;
+            const stepFade = (now: number) => {
+              const p = Math.min(1, (now - fadeStart) / fadeDurationMs);
+              setZoneOpacity(1 - p);
+              if (p < 1) {
+                fadeRafRef.current = requestAnimationFrame(stepFade);
+              } else {
+                setZoneOpacity(0);
+                schedulePitch(diff);
+              }
+            };
+            fadeRafRef.current = requestAnimationFrame(stepFade);
+          } else {
+            schedulePitch(diff);
+          }
+        },
+      });
     },
-    [clearAllTimers, schedulePitch]
+    [clearAllTimers, schedulePitch, startCountdown]
   );
 
   useEffect(() => {
     return () => {
-      clearAllTimers();
+      cancelAnimationFrame(fadeRafRef.current);
     };
-  }, [clearAllTimers]);
+  }, []);
 
   const handleCloseIntro = useCallback(() => {
     const wasInitial = introMode === "initial";
@@ -155,20 +158,51 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
       setMistakes(nextMistakes);
       setPhase("feedback");
 
-      const tNext = window.setTimeout(() => {
+      scheduleTimeout(() => {
         setEdgeFlash(null);
         if (nextCorrect >= UMPIRE_GAME_CONFIG.targetCorrect) {
+          const durationMs = Math.max(500, Math.round(performance.now() - roundStartMsRef.current));
           gameSfx.playVictoryFanfare();
+          trackUmamiEvent("game_finish", {
+            gameId: "umpire",
+            difficulty,
+            outcome: "won",
+            durationSec: Math.round(durationMs / 1000),
+          });
+          submitGameRecord({
+            gameId: "umpire",
+            difficulty,
+            outcome: "won",
+            score: nextCorrect,
+            attempts: nextCorrect + nextMistakes,
+            durationMs,
+            metadata: { mistakes: nextMistakes },
+          });
           setPhase("won");
         } else if (nextMistakes >= UMPIRE_GAME_CONFIG.maxMistakes) {
+          const durationMs = Math.max(500, Math.round(performance.now() - roundStartMsRef.current));
+          trackUmamiEvent("game_finish", {
+            gameId: "umpire",
+            difficulty,
+            outcome: "lost",
+            durationSec: Math.round(durationMs / 1000),
+          });
+          submitGameRecord({
+            gameId: "umpire",
+            difficulty,
+            outcome: "lost",
+            score: nextCorrect,
+            attempts: nextCorrect + nextMistakes,
+            durationMs,
+            metadata: { mistakes: nextMistakes },
+          });
           setPhase("lost");
         } else {
           schedulePitch();
         }
       }, UMPIRE_GAME_CONFIG.feedbackDurationMs);
-      timersRef.current.push(tNext);
     },
-    [trajectory, batterSwing, phase, correctCount, mistakes, schedulePitch]
+    [trajectory, batterSwing, phase, correctCount, mistakes, difficulty, schedulePitch, scheduleTimeout]
   );
 
   // 3s decision countdown ONLY after ball lands in catcher's mitt
@@ -243,7 +277,7 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
       />
 
       {/* Unified Bottom Countdown + Ball/Strike Choice Cluster */}
-      <div className="absolute inset-x-0 bottom-5 z-20 mx-auto flex w-full max-w-md flex-col gap-2.5 px-4 sm:bottom-8">
+      <div className="absolute inset-x-0 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-md flex-col gap-2.5 px-4 sm:bottom-8">
         {/* Countdown Progress Bar directly paired with choice buttons */}
         <div
           className={`overflow-hidden rounded-full border border-white/25 bg-slate-900/65 p-1 backdrop-blur-md transition-opacity duration-150 ${
@@ -301,7 +335,7 @@ export function UmpireGame({ initialDifficulty = "easy" }: UmpireGameProps) {
               `累计失误达到 ${UMPIRE_GAME_CONFIG.maxMistakes} 次，再试一次吧！`
             )
           }
-          onRetry={() => startRound(difficulty)}
+          onRetry={() => startRound(difficulty, true)}
           onBackToLobby={() => {
             clearAllTimers();
             setPhase("intro");

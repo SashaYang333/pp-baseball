@@ -1,33 +1,39 @@
 import * as THREE from "three";
+import { STADIUM_BASE_COORDS, STADIUM_DEFENSE_COORDS } from "@/lib/stadium/coords";
+import { disposeObject3D } from "@/lib/three/dispose";
 import { createMatteMaterial } from "@/lib/three/materials";
 
 export const STADIUM_HMR_KEY = {};
 
+const toVec3 = (tuple: readonly [number, number, number]) =>
+  new THREE.Vector3(tuple[0], tuple[1], tuple[2]);
+
 export const FIELD_COORDS = {
-  home: new THREE.Vector3(0, 0, 0),
-  first: new THREE.Vector3(4.5, 0, -4.5),
-  second: new THREE.Vector3(0, 0, -9.0),
-  third: new THREE.Vector3(-4.5, 0, -4.5),
-  mound: new THREE.Vector3(0, 0.17, -4.5),
-  catcher: new THREE.Vector3(0, 0, 1.32),
-  umpire: new THREE.Vector3(0, 0, 2.08),
-  batterRightBox: new THREE.Vector3(-0.72, 0, 0.08),
+  home: toVec3(STADIUM_BASE_COORDS.home),
+  first: toVec3(STADIUM_BASE_COORDS.first),
+  second: toVec3(STADIUM_BASE_COORDS.second),
+  third: toVec3(STADIUM_BASE_COORDS.third),
+  mound: toVec3(STADIUM_BASE_COORDS.mound),
+  catcher: toVec3(STADIUM_BASE_COORDS.catcher),
+  umpire: toVec3(STADIUM_BASE_COORDS.umpire),
+  batterRightBox: toVec3(STADIUM_BASE_COORDS.batterRightBox),
   positions: {
-    P: new THREE.Vector3(0, 0.17, -4.5),
-    C: new THREE.Vector3(0, 0, 1.32),
-    "1B": new THREE.Vector3(4.8, 0, -5.6),
-    "2B": new THREE.Vector3(2.2, 0, -8.5),
-    SS: new THREE.Vector3(-2.2, 0, -8.5),
-    "3B": new THREE.Vector3(-4.8, 0, -5.6),
-    LF: new THREE.Vector3(-7.6, 0, -12.6),
-    CF: new THREE.Vector3(0, 0, -15.2),
-    RF: new THREE.Vector3(7.6, 0, -12.6),
+    P: toVec3(STADIUM_DEFENSE_COORDS.P),
+    C: toVec3(STADIUM_DEFENSE_COORDS.C),
+    "1B": toVec3(STADIUM_DEFENSE_COORDS["1B"]),
+    "2B": toVec3(STADIUM_DEFENSE_COORDS["2B"]),
+    SS: toVec3(STADIUM_DEFENSE_COORDS.SS),
+    "3B": toVec3(STADIUM_DEFENSE_COORDS["3B"]),
+    LF: toVec3(STADIUM_DEFENSE_COORDS.LF),
+    CF: toVec3(STADIUM_DEFENSE_COORDS.CF),
+    RF: toVec3(STADIUM_DEFENSE_COORDS.RF),
   },
 } as const;
 
 export interface StadiumFieldHandles {
   group: THREE.Group;
   baseMeshes: Record<"home" | "first" | "second" | "third", THREE.Mesh>;
+  dispose: () => void;
 }
 
 function createMowedTurfTexture(): THREE.CanvasTexture {
@@ -377,5 +383,6 @@ export function createStadiumField3D(): StadiumFieldHandles {
       second: secondBase,
       third: thirdBase,
     },
+    dispose: () => disposeObject3D(group),
   };
 }

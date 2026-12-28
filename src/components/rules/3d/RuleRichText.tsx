@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type {
   ComicSlide,
@@ -40,35 +41,49 @@ function splitRichParagraphs(content: RuleRichContent): RuleRichContent[] {
   return paragraphs;
 }
 
-export function RuleRichText({ content }: { content: RuleRichContent }) {
+export function RuleRichText({
+  content,
+  renderText,
+}: {
+  content: RuleRichContent;
+  renderText?: (text: string) => ReactNode;
+}) {
   if (typeof content === "string") {
-    return <>{content}</>;
+    return <>{renderText ? renderText(content) : content}</>;
   }
 
   return (
     <>
       {content.map((part, idx) =>
         typeof part === "string" ? (
-          part
+          <span key={`txt-${idx}`}>{renderText ? renderText(part) : part}</span>
         ) : (
           <span key={`${part.tone}-${idx}`} className={TONE_CLASS_MAP[part.tone]}>
-            {part.text}
+            {renderText ? renderText(part.text) : part.text}
           </span>
-        ),
+        )
       )}
     </>
   );
 }
 
-export function RuleHighlight({ content }: { content: RuleRichContent }) {
+export function RuleHighlight({
+  content,
+  renderText,
+  showIcon = true,
+}: {
+  content: RuleRichContent;
+  renderText?: (text: string) => ReactNode;
+  showIcon?: boolean;
+}) {
   const lines = splitRichParagraphs(content);
 
   return (
     <>
       {lines.map((line, idx) => (
         <p key={idx} className={idx > 0 ? "mt-1" : undefined}>
-          <span className="mr-1 text-amber-600">✦</span>
-          <RuleRichText content={line} />
+          {showIcon && <span className="mr-1 text-amber-600">✦</span>}
+          <RuleRichText content={line} renderText={renderText} />
         </p>
       ))}
     </>
@@ -81,6 +96,7 @@ interface RuleNarrationProps {
   firstParagraphClassName: string;
   nextParagraphClassName: string;
   lastParagraphExtraClassName?: string;
+  renderText?: (text: string) => ReactNode;
 }
 
 export function RuleNarration({
@@ -89,6 +105,7 @@ export function RuleNarration({
   firstParagraphClassName,
   nextParagraphClassName,
   lastParagraphExtraClassName = "",
+  renderText,
 }: RuleNarrationProps) {
   const paragraphs = splitRichParagraphs(narration);
 
@@ -106,7 +123,7 @@ export function RuleNarration({
 
         return (
           <p key={idx} className={className}>
-            <RuleRichText content={paragraph} />
+            <RuleRichText content={paragraph} renderText={renderText} />
             {isLast && link && (
               <>
                 {" "}

@@ -287,16 +287,24 @@ export function MiniDiamondRunner({
             strokeWidth="0.8"
           />
 
-          {/* Red offense batting helmet (#E63946) with visor */}
+          {/* Red offense double-flap batting helmet (#E63946) with visor & ear hole */}
           <path
             d={
               facingRight
-                ? "M -4.6 -6.6 C -4.6 -10.6, 4.6 -10.6, 4.6 -6.6 L 6.8 -6.2 L -4.6 -6.2 Z"
-                : "M -4.6 -6.6 C -4.6 -10.6, 4.6 -10.6, 4.6 -6.6 L 4.6 -6.2 L -6.8 -6.2 Z"
+                ? "M -4.7 -6.6 C -4.7 -10.8, 4.7 -10.8, 4.7 -6.6 L 6.8 -6.2 L 3.8 -5.9 L 1.2 -6.0 C 1.2 -3.3, -2.5 -3.1, -4.4 -4.8 Z"
+                : "M -4.7 -6.6 C -4.7 -10.8, 4.7 -10.8, 4.7 -6.6 L 4.4 -4.8 C 2.5 -3.1, -1.2 -3.3, -1.2 -6.0 L -3.8 -5.9 L -6.8 -6.2 Z"
             }
             fill="#E63946"
             stroke="#991b1b"
-            strokeWidth="0.8"
+            strokeWidth="0.75"
+          />
+          <circle
+            cx={facingRight ? -1.4 : 1.4}
+            cy="-5.0"
+            r="0.85"
+            fill="#EDA879"
+            stroke="#991b1b"
+            strokeWidth="0.45"
           />
         </g>
 

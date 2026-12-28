@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef } from "react";
+import type { Ref } from "react";
 import * as THREE from "three";
 import { UMPIRE_BUBBLE_BASE, UMPIRE_TAIL_BASE } from "@/components/rules/3d/canvas/types";
 import type { UmpireCallGesture } from "@/components/shared/3d/umpirePose";
@@ -83,29 +83,28 @@ export function projectUmpireSpeechBubble(
 
 interface UmpireSpeechBubbleProps {
   call: UmpireCallGesture;
+  ref?: Ref<HTMLDivElement>;
 }
 
 /**
  * Shared Rules-style 3D Umpire Speech Bubble overlay.
  */
-export const UmpireSpeechBubble = forwardRef<HTMLDivElement, UmpireSpeechBubbleProps>(
-  function UmpireSpeechBubble({ call }, ref) {
-    const meta = call === "idle" ? UMPIRE_CALL_META.strike : UMPIRE_CALL_META[call];
+export function UmpireSpeechBubble({ call, ref }: UmpireSpeechBubbleProps) {
+  const meta = call === "idle" ? UMPIRE_CALL_META.strike : UMPIRE_CALL_META[call];
 
-    return (
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div
-          ref={ref}
-          style={{ display: call === "idle" ? "none" : undefined, opacity: 0 }}
-          className={`absolute left-0 top-0 whitespace-nowrap ${UMPIRE_BUBBLE_BASE} ${meta.bubbleClass}`}
-        >
-          <span>{meta.label}</span>
-          <span
-            aria-hidden="true"
-            className={`${UMPIRE_TAIL_BASE} ${meta.tailClass}`}
-          />
-        </div>
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        ref={ref}
+        style={{ display: call === "idle" ? "none" : undefined, opacity: 0 }}
+        className={`absolute left-0 top-0 whitespace-nowrap ${UMPIRE_BUBBLE_BASE} ${meta.bubbleClass}`}
+      >
+        <span>{meta.label}</span>
+        <span
+          aria-hidden="true"
+          className={`${UMPIRE_TAIL_BASE} ${meta.tailClass}`}
+        />
       </div>
-    );
-  }
-);
+    </div>
+  );
+}

@@ -20,6 +20,10 @@ export function computeFloatingBadges(choreography: SlideChoreography): Floating
         label: a.badge,
         anchor: new THREE.Vector3(a.position[0], a.position[1] + 1.45, a.position[2]),
         kind: a.badgeKind ?? (a.role === "umpire" ? "umpire-speech" : "actor"),
+        visibleFromU: a.badgeStartU,
+        visibleUntilU: a.badgeEndU,
+        altLabel: a.badgeAfter?.label,
+        altLabelFromU: a.badgeAfter?.startU,
       });
     }
   });
@@ -45,7 +49,9 @@ export function computeFloatingBadges(choreography: SlideChoreography): Floating
         id: `field-${b.id}`,
         label: b.label,
         anchor: new THREE.Vector3(b.position[0], b.position[1], b.position[2]),
-        kind: "base",
+        kind: b.kind ?? "base",
+        visibleFromU: b.visibleFromU,
+        visibleUntilU: b.visibleUntilU,
       });
     });
   }
@@ -58,7 +64,12 @@ export function computeFloatingBadges(choreography: SlideChoreography): Floating
       kind: "runner",
     });
   }
-  if (choreography.umpireOutCall || choreography.ballArc?.flyOutSequence?.length) {
+  if (
+    choreography.umpireOutCall ||
+    choreography.ballArc?.kind === "tag-up" ||
+    choreography.ballArc?.flyOutSequence?.length ||
+    choreography.ballArc?.battedBallSequence?.some((s) => s.outsAfter !== undefined)
+  ) {
     list.push({
       id: "umpire-out",
       label:
@@ -226,6 +237,8 @@ export function updateScoreboardAndUmpireBadges(
   elapsed: number,
   badgeEls: Record<string, HTMLDivElement | null>
 ): void {
+  ctrl.lastCyclePhase = ballFlight.active ? ballFlight.cyclePhase : undefined;
+
   if (
     ctrl.initialScoreboardState.active &&
     ballFlight.active &&
@@ -257,7 +270,18 @@ export function updateScoreboardAndUmpireBadges(
     );
   }
 
-  if (ctrl.initialScoreboardState.active && ctrl.actorPaths?.["off-r3"] && ballFlight.active) {
+  if (!ballFlight.active) {
+    if (badgeEls["umpire-out"]) badgeEls["umpire-out"].style.display = "none";
+    if (badgeEls["umpire-safe"]) badgeEls["umpire-safe"].style.display = "none";
+    if (badgeEls["umpire-call"]) badgeEls["umpire-call"].style.display = "none";
+  }
+
+  if (
+    ctrl.initialScoreboardState.active &&
+    ctrl.actorPaths?.["off-r3"] &&
+    !ctrl.umpireSafeCall &&
+    ballFlight.active
+  ) {
     if (ballFlight.cyclePhase >= 0.545) {
       if (!ctrl.isUniformsScoreUpdated) {
         ctrl.scoreboard.setState({
@@ -370,24 +394,57 @@ export function updateScoreboardAndUmpireBadges(
     }
   } else if (ballFlight.kind === "tag-up" && ballFlight.active) {
     const uPhase = ballFlight.cyclePhase;
+    const outCallU = ballFlight.flyEndU + 0.015;
+    const outEndU = Math.min(ballFlight.relayEndU - 0.03, outCallU + 0.16);
+    const safeCallU = ballFlight.relayEndU + 0.105;
+    const safeEndU = Math.min(0.95, safeCallU + 0.16);
+    const outBadgeEl = badgeEls["umpire-out"];
     const safeBadgeEl = badgeEls["umpire-safe"];
-    if (safeBadgeEl) {
-      safeBadgeEl.style.display = uPhase >= 0.64 ? "" : "none";
+    if (outBadgeEl) {
+      const showOut = uPhase >= outCallU && uPhase < outEndU;
+      outBadgeEl.style.display = showOut ? "" : "none";
+      if (showOut) {
+        const textEl = outBadgeEl.querySelector<HTMLElement>("[data-badge-text]");
+        if (textEl) textEl.textContent = "OUT!";
+      }
     }
-    const outsCount = uPhase >= ballFlight.flyEndU ? 1 : 0;
-    const runsCount = uPhase >= 0.62 ? 1 : 0;
-    const tuKey = `tu-${outsCount}-${runsCount}`;
-    if (ctrl.lastPitchSeqKey !== tuKey) {
-      ctrl.lastPitchSeqKey = tuKey;
-      const nextAwayInnings = [
-        ...(ctrl.initialScoreboardState.awayInnings ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]),
-      ];
-      nextAwayInnings[0] = runsCount;
-      ctrl.scoreboard.setState({
-        ...ctrl.initialScoreboardState,
-        outs: outsCount,
-        awayInnings: nextAwayInnings,
-      });
+    if (safeBadgeEl) {
+      safeBadgeEl.style.display = uPhase >= safeCallU && uPhase < safeEndU ? "" : "none";
+    }
+    if (ctrl.initialScoreboardState.active) {
+      const outsCount =
+        uPhase >= outCallU
+          ? ctrl.initialScoreboardState.outs + 1
+          : ctrl.initialScoreboardState.outs;
+      const runsCount = uPhase >= safeCallU ? 1 : 0;
+      const tuKey = `tu-${outsCount}-${runsCount}`;
+      if (ctrl.lastPitchSeqKey !== tuKey) {
+        ctrl.lastPitchSeqKey = tuKey;
+        const innIdx = Math.max(
+          0,
+          Math.min(8, (ctrl.initialScoreboardState.inning ?? 1) - 1)
+        );
+        const isTop = (ctrl.initialScoreboardState.half ?? "TOP") === "TOP";
+        const awayInnings = [
+          ...(ctrl.initialScoreboardState.awayInnings ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        ];
+        const homeInnings = [
+          ...(ctrl.initialScoreboardState.homeInnings ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        ];
+        if (runsCount) {
+          if (isTop) {
+            awayInnings[innIdx] = (awayInnings[innIdx] ?? 0) + 1;
+          } else {
+            homeInnings[innIdx] = (homeInnings[innIdx] ?? 0) + 1;
+          }
+        }
+        ctrl.scoreboard.setState({
+          ...ctrl.initialScoreboardState,
+          outs: outsCount,
+          awayInnings,
+          homeInnings,
+        });
+      }
     }
   } else if (ballFlight.highlightSubU !== undefined && ballFlight.active) {
     const seqIdx = ballFlight.highlightSeqIndex ?? 0;
@@ -400,7 +457,9 @@ export function updateScoreboardAndUmpireBadges(
         ctrl.bleachers.triggerWave();
         ctrl.isHomeRunScreenOn = true;
       }
-      ctrl.scoreboard.setHomeRunAnimation(elapsed, true);
+      const isGrandSlam =
+        (ballFlight.highlightRunsAfter ?? 4) - (ballFlight.highlightPrevRuns ?? 0) >= 4;
+      ctrl.scoreboard.setHomeRunAnimation(elapsed, isGrandSlam);
     } else {
       if (ctrl.isHomeRunScreenOn) {
         ctrl.isHomeRunScreenOn = false;
@@ -438,23 +497,81 @@ export function updateScoreboardAndUmpireBadges(
         });
       }
     }
+  } else if (ballFlight.battedBallSubU !== undefined && ballFlight.active) {
+    const outU = ballFlight.battedBallOutU;
+    const callEndU = outU !== undefined ? Math.min(0.95, outU + 0.24) : 0.95;
+    const outCalled = outU !== undefined && ballFlight.battedBallSubU >= outU && ballFlight.battedBallSubU < callEndU;
+    const outBadgeEl = badgeEls["umpire-out"];
+    if (outBadgeEl) {
+      outBadgeEl.style.display = outCalled ? "" : "none";
+      if (outCalled) {
+        const textEl = outBadgeEl.querySelector<HTMLElement>("[data-badge-text]");
+        if (textEl) textEl.textContent = ballFlight.battedBallUmpireCall ?? "OUT!";
+      }
+    }
+    if (ballFlight.battedBallOutsAfter !== undefined && outU !== undefined) {
+      const prevOuts = ballFlight.battedBallPrevOuts ?? ctrl.initialScoreboardState.outs;
+      const outsCount =
+        ballFlight.battedBallSubU >= outU ? ballFlight.battedBallOutsAfter : prevOuts;
+      const bbKey = `bb-${ballFlight.battedBallSeqIndex ?? 0}-${outsCount}`;
+      if (ctrl.lastPitchSeqKey !== bbKey) {
+        ctrl.lastPitchSeqKey = bbKey;
+        ctrl.scoreboard.setState({
+          ...ctrl.initialScoreboardState,
+          outs: outsCount,
+        });
+      }
+    }
   } else if (
     ctrl.umpireOutCall &&
     ballFlight.relay2EndU !== undefined &&
     ballFlight.active
   ) {
     const out1U = ballFlight.relayEndU + 0.02;
-    const out2U = ballFlight.relay2EndU + 0.02;
+    const call2U = ballFlight.relay2EndU + 0.02;
+    const out1EndU = Math.max(out1U + 0.04, call2U - 0.04);
+    const call2EndU = Math.min(0.92, call2U + 0.24);
     const uPhase = ballFlight.cyclePhase;
-    const outsCount =
-      uPhase >= out2U
+    const isSafeAt2ndRelay = ctrl.umpireSafeCall;
+    const isSingleOutAt2ndRelay = Boolean(ballFlight.singleOutAtRelay2);
+    const hasTag2 = Boolean(
+      isSingleOutAt2ndRelay &&
+        ctrl.actorPaths &&
+        Object.values(ctrl.actorPaths).some((p) => p.tagAtRelay2End)
+    );
+    const singleOut2U = ballFlight.relay2EndU + (hasTag2 ? 0.075 : 0.02);
+    const singleOut2EndU = Math.min(0.92, singleOut2U + 0.22);
+    const outsCount = isSingleOutAt2ndRelay
+      ? uPhase >= singleOut2U
+        ? ctrl.initialScoreboardState.outs + 1
+        : ctrl.initialScoreboardState.outs
+      : !isSafeAt2ndRelay && uPhase >= call2U
         ? ctrl.initialScoreboardState.outs + 2
         : uPhase >= out1U
           ? ctrl.initialScoreboardState.outs + 1
           : ctrl.initialScoreboardState.outs;
     const outBadgeEl = badgeEls["umpire-out"];
-    if (outBadgeEl) {
-      if (uPhase >= out1U) {
+    const safeBadgeEl = badgeEls["umpire-safe"];
+    if (isSingleOutAt2ndRelay) {
+      if (outBadgeEl) {
+        outBadgeEl.style.display = uPhase >= singleOut2U && uPhase < singleOut2EndU ? "" : "none";
+      }
+    } else if (isSafeAt2ndRelay) {
+      if (outBadgeEl) {
+        const showOut1 = uPhase >= out1U && uPhase < out1EndU;
+        outBadgeEl.style.display = showOut1 ? "" : "none";
+        if (showOut1) {
+          const textEl = outBadgeEl.querySelector<HTMLElement>("[data-badge-text]");
+          if (textEl) textEl.textContent = "OUT!";
+        }
+      }
+      if (safeBadgeEl) {
+        safeBadgeEl.style.display = uPhase >= call2U && uPhase < call2EndU ? "" : "none";
+      }
+    } else if (outBadgeEl) {
+      const showOut1 = uPhase >= out1U && uPhase < out1EndU;
+      const showOut2 = uPhase >= call2U && uPhase < call2EndU;
+      if (showOut1 || showOut2) {
         outBadgeEl.style.display = "";
         const textEl = outBadgeEl.querySelector<HTMLElement>("[data-badge-text]");
         if (textEl) textEl.textContent = "OUT!";
@@ -462,7 +579,7 @@ export function updateScoreboardAndUmpireBadges(
         outBadgeEl.style.display = "none";
       }
     }
-    const dpKey = `dp-${outsCount}`;
+    const dpKey = `dp-${isSafeAt2ndRelay ? "fc" : "out"}-${outsCount}`;
     if (ctrl.lastPitchSeqKey !== dpKey) {
       ctrl.lastPitchSeqKey = dpKey;
       ctrl.scoreboard.setState({
@@ -472,14 +589,119 @@ export function updateScoreboardAndUmpireBadges(
     }
   } else if (
     ctrl.umpireOutCall &&
-    (ctrl.actorPaths?.["def-1B"]?.catchAtRelayEnd || ballFlight.kind === "caught-stealing") &&
+    ballFlight.catchOutFirst &&
     ballFlight.active
   ) {
-    const outCallU =
-      ballFlight.relayEndU + (ballFlight.kind === "caught-stealing" ? 0.08 : 0.06);
+    const out1U = ballFlight.flyEndU + 0.02;
+    const out2U = ballFlight.relayEndU + 0.02;
+    const out1EndU = Math.min(out1U + 0.11, out2U - 0.04);
+    const uPhase = ballFlight.cyclePhase;
+    const outsCount =
+      uPhase >= out2U
+        ? ctrl.initialScoreboardState.outs + 2
+        : uPhase >= out1U
+          ? ctrl.initialScoreboardState.outs + 1
+          : ctrl.initialScoreboardState.outs;
     const outBadgeEl = badgeEls["umpire-out"];
     if (outBadgeEl) {
-      outBadgeEl.style.display = ballFlight.cyclePhase >= outCallU ? "" : "none";
+      const showOut1 = uPhase >= out1U && uPhase < out1EndU;
+      const showOut2 = uPhase >= out2U && uPhase < Math.min(0.92, out2U + 0.26);
+      if (showOut1 || showOut2) {
+        outBadgeEl.style.display = "";
+        const textEl = outBadgeEl.querySelector<HTMLElement>("[data-badge-text]");
+        if (textEl) textEl.textContent = "OUT!";
+      } else {
+        outBadgeEl.style.display = "none";
+      }
+    }
+    const dpKey = `dp-catch-${outsCount}`;
+    if (ctrl.lastPitchSeqKey !== dpKey) {
+      ctrl.lastPitchSeqKey = dpKey;
+      ctrl.scoreboard.setState({
+        ...ctrl.initialScoreboardState,
+        outs: outsCount,
+      });
+    }
+  } else if (
+    ctrl.umpireOutCall &&
+    ballFlight.kind === "caught-stealing" &&
+    ballFlight.batterSwingMiss &&
+    ballFlight.active
+  ) {
+    // Call STRIKE OUT! right as the catcher rises & prepares to throw to 2B
+    const out1U = ballFlight.pickupEndU - 0.01;
+    const out2U = ballFlight.relayEndU + 0.08;
+    const out1EndU = Math.max(out1U + 0.04, out2U - 0.045);
+    const uPhase = ballFlight.cyclePhase;
+    const outsCount =
+      uPhase >= out2U
+        ? ctrl.initialScoreboardState.outs + 2
+        : uPhase >= out1U
+          ? ctrl.initialScoreboardState.outs + 1
+          : ctrl.initialScoreboardState.outs;
+    const strikesCount = uPhase >= out1U ? 3 : ctrl.initialScoreboardState.strikes;
+    const outBadgeEl = badgeEls["umpire-out"];
+    if (outBadgeEl) {
+      const showOut1 = uPhase >= out1U && uPhase < out1EndU;
+      const showOut2 = uPhase >= out2U && uPhase < Math.min(0.92, out2U + 0.26);
+      if (showOut1 || showOut2) {
+        outBadgeEl.style.display = "";
+        const textEl = outBadgeEl.querySelector<HTMLElement>("[data-badge-text]");
+        if (textEl) textEl.textContent = showOut2 ? "OUT!" : "STRIKE OUT!";
+      } else {
+        outBadgeEl.style.display = "none";
+      }
+    }
+    const dpKey = `dp-kcs-${outsCount}-${strikesCount}`;
+    if (ctrl.lastPitchSeqKey !== dpKey) {
+      ctrl.lastPitchSeqKey = dpKey;
+      ctrl.scoreboard.setState({
+        ...ctrl.initialScoreboardState,
+        strikes: strikesCount,
+        outs: outsCount,
+      });
+    }
+  } else if (
+    ctrl.umpireOutCall &&
+    ballFlight.infieldFlyCallU !== undefined &&
+    ballFlight.active
+  ) {
+    const callStartU = ballFlight.infieldFlyCallU;
+    const callEndU = Math.min(0.9, callStartU + 0.44);
+    const outBadgeEl = badgeEls["umpire-out"];
+    if (outBadgeEl) {
+      outBadgeEl.style.display =
+        ballFlight.cyclePhase >= callStartU && ballFlight.cyclePhase < callEndU ? "" : "none";
+    }
+    if (ballFlight.cyclePhase >= callStartU) {
+      if (!ctrl.isUniformsScoreUpdated) {
+        ctrl.scoreboard.setState({
+          ...ctrl.initialScoreboardState,
+          outs: ctrl.initialScoreboardState.outs + 1,
+        });
+        ctrl.isUniformsScoreUpdated = true;
+      }
+    } else if (ctrl.isUniformsScoreUpdated) {
+      ctrl.scoreboard.setState(ctrl.initialScoreboardState);
+      ctrl.isUniformsScoreUpdated = false;
+    }
+  } else if (
+    ctrl.umpireOutCall &&
+    (ctrl.actorPaths?.["def-1B"]?.catchAtRelayEnd ||
+      ctrl.actorPaths?.["def-2B"]?.catchAtRelayEnd ||
+      ballFlight.kind === "caught-stealing") &&
+    ballFlight.active
+  ) {
+    const hasTag = Boolean(
+      ctrl.actorPaths && Object.values(ctrl.actorPaths).some((p) => Boolean(p.tagAtRelayEnd))
+    );
+    const outCallU =
+      ballFlight.relayEndU + (ballFlight.kind === "caught-stealing" || hasTag ? 0.08 : 0.02);
+    const outCallEndU = Math.min(0.92, outCallU + 0.24);
+    const outBadgeEl = badgeEls["umpire-out"];
+    if (outBadgeEl) {
+      outBadgeEl.style.display =
+        ballFlight.cyclePhase >= outCallU && ballFlight.cyclePhase < outCallEndU ? "" : "none";
     }
     if (ballFlight.cyclePhase >= outCallU) {
       if (!ctrl.isUniformsScoreUpdated) {
@@ -494,10 +716,46 @@ export function updateScoreboardAndUmpireBadges(
       ctrl.isUniformsScoreUpdated = false;
     }
   } else if (ctrl.umpireSafeCall && ballFlight.active) {
-    const safeCallU = ballFlight.relayEndU + 0.08;
+    const isHomePlay = Boolean(
+      ctrl.actorPaths?.["def-C"]?.catchAtRelayEnd || ctrl.actorPaths?.["def-C"]?.catchAtRelay2End
+    );
+    const hasTag = Boolean(
+      ctrl.actorPaths &&
+        Object.values(ctrl.actorPaths).some((p) => Boolean(p.tagAtRelayEnd || p.tagAtRelay2End))
+    );
+    const playEndU = ballFlight.relay2EndU ?? ballFlight.relayEndU;
+    const safeCallU = isHomePlay
+      ? playEndU
+      : hasTag
+        ? playEndU + 0.085
+        : playEndU + 0.015;
+    const safeCallEndU = Math.min(0.92, safeCallU + 0.22);
     const safeBadgeEl = badgeEls["umpire-safe"];
     if (safeBadgeEl) {
-      safeBadgeEl.style.display = ballFlight.cyclePhase >= safeCallU ? "" : "none";
+      safeBadgeEl.style.display =
+        ballFlight.cyclePhase >= safeCallU && ballFlight.cyclePhase < safeCallEndU ? "" : "none";
+    }
+    if (isHomePlay && ctrl.initialScoreboardState.active) {
+      if (ballFlight.cyclePhase >= safeCallU) {
+        if (!ctrl.isUniformsScoreUpdated) {
+          const baseHome = [
+            ...(ctrl.initialScoreboardState.homeInnings ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+          ];
+          const innIdx = Math.max(
+            0,
+            Math.min(baseHome.length - 1, (ctrl.initialScoreboardState.inning ?? 9) - 1)
+          );
+          baseHome[innIdx] = (baseHome[innIdx] ?? 0) + 1;
+          ctrl.scoreboard.setState({
+            ...ctrl.initialScoreboardState,
+            homeInnings: baseHome,
+          });
+          ctrl.isUniformsScoreUpdated = true;
+        }
+      } else if (ctrl.isUniformsScoreUpdated) {
+        ctrl.scoreboard.setState(ctrl.initialScoreboardState);
+        ctrl.isUniformsScoreUpdated = false;
+      }
     }
   }
 }
@@ -515,9 +773,33 @@ export function projectFloatingBadges(
   badgeItems.forEach((item) => {
     const el = badgeEls[item.id];
     if (!el) return;
+    const phase = ctrl?.lastCyclePhase;
+    if (
+      phase !== undefined &&
+      ((item.visibleFromU !== undefined && phase < item.visibleFromU) ||
+        (item.visibleUntilU !== undefined && phase > item.visibleUntilU))
+    ) {
+      el.style.opacity = "0";
+      return;
+    }
+    if (
+      phase !== undefined &&
+      item.altLabel !== undefined &&
+      item.altLabelFromU !== undefined
+    ) {
+      const nextLabel = phase >= item.altLabelFromU ? item.altLabel : item.label;
+      const textEl = el.querySelector<HTMLElement>("[data-badge-text]") ?? el;
+      if (textEl.textContent !== nextLabel) {
+        textEl.textContent = nextLabel;
+      }
+    }
     if (item.id.startsWith("actor-") && ctrl) {
       const actor = ctrl.activeActors.find((a) => `actor-${a.id}` === item.id);
       if (actor) {
+        if (!actor.rig.root.visible) {
+          el.style.opacity = "0";
+          return;
+        }
         item.anchor.set(
           actor.rig.root.position.x,
           actor.rig.root.position.y + 1.45,
@@ -530,8 +812,26 @@ export function projectFloatingBadges(
       el.style.opacity = "0";
       return;
     }
-    const sx = (projVec.x * 0.5 + 0.5) * cw;
-    const sy = (-projVec.y * 0.5 + 0.5) * ch;
+    let sx = (projVec.x * 0.5 + 0.5) * cw;
+    let sy = (-projVec.y * 0.5 + 0.5) * ch;
+    const pad = 8;
+    const bw = el.offsetWidth;
+    const bh = el.offsetHeight;
+    if (
+      bw > 0 &&
+      bh > 0 &&
+      sx >= -24 &&
+      sx <= cw + 24 &&
+      sy >= -24 &&
+      sy <= ch + 24
+    ) {
+      if (cw > bw + pad * 2) {
+        sx = Math.max(bw * 0.5 + pad, Math.min(cw - bw * 0.5 - pad, sx));
+      }
+      if (ch > bh + pad * 2) {
+        sy = Math.max(bh + pad, Math.min(ch - pad, sy));
+      }
+    }
     el.style.opacity = "1";
     el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
   });

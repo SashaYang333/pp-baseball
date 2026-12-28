@@ -5,6 +5,7 @@ import type { ActorPathPreset } from "../../slideChoreography";
 import { applyRoundTripActorPose, applySignPose } from "../poses";
 import type { ActiveActorHandle, SyncActorsContext } from "../types";
 import { bindBallAnchors } from "./bindBallAnchors";
+import { syncBattedBallPlay } from "./syncBattedBallPlay";
 import { syncDugoutAndScriptedPath } from "./syncFielderPaths";
 import { syncFlyOutPlay } from "./syncFlyOutPlay";
 import { syncHighlightPlay } from "./syncHighlightPlay";
@@ -63,6 +64,7 @@ export function syncActorsWithBall(
     if (!flight.active) return;
 
     if (syncDugoutAndScriptedPath(actor, idx, ctx)) return;
+    if (syncBattedBallPlay(actor, ctx)) return;
     if (syncTagUpPlay(actor, idx, ctx)) return;
     if (syncHighlightPlay(actor, idx, ctx)) return;
     if (syncFlyOutPlay(actor, idx, ctx)) return;

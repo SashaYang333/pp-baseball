@@ -7,6 +7,11 @@ import { createBaseballPawn } from "@/components/characters/3d";
 import { createBaseball3D } from "@/components/characters/3d/props/baseball";
 import { applyBatterSwingPose } from "@/components/rules/3d/canvas/poses";
 import { SITE_CONFIG } from "@/config";
+import {
+  createSafeWebGLRenderer,
+  disposeObject3D,
+  disposeRenderer,
+} from "@/lib/three/dispose";
 import { BrandLogoMark } from "./BrandLogoMark";
 
 type IntroPhase = "swinging" | "ball_landed" | "unfolding" | "settled";
@@ -52,19 +57,50 @@ export function HeroSwingIntro() {
       return () => cancelAnimationFrame(raf);
     }
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
+    let rafId = 0;
+    let cleanedUp = false;
+    let detachContextListeners = () => {};
+    const scene = new THREE.Scene();
+    let rendererRef: THREE.WebGLRenderer | null = null;
+
+    const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", handleResize);
+      detachContextListeners();
+      disposeObject3D(scene);
+      if (rendererRef) {
+        disposeRenderer(rendererRef, host);
+        rendererRef = null;
+      }
+    };
+
+    const safeRenderer = createSafeWebGLRenderer(
+      host,
+      {
         antialias: true,
         alpha: true,
         powerPreference: "high-performance",
-      });
-    } catch {
+      },
+      {
+        onContextLost: () => {
+          cleanup();
+          setIntroState({ phase: "settled", animateUnfold: false });
+        },
+      }
+    );
+
+    if (!safeRenderer) {
       const raf = requestAnimationFrame(() => {
         setIntroState({ phase: "settled", animateUnfold: false });
       });
       return () => cancelAnimationFrame(raf);
     }
+
+    const renderer = safeRenderer.renderer;
+    rendererRef = renderer;
+    detachContextListeners = safeRenderer.detachContextListeners;
 
     const width = host.clientWidth || window.innerWidth;
     const height = host.clientHeight || window.innerHeight;
@@ -77,8 +113,6 @@ export function HeroSwingIntro() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.innerHTML = "";
     host.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.08, 140);
 
@@ -307,7 +341,6 @@ export function HeroSwingIntro() {
     window.addEventListener("resize", handleResize);
 
     const startTime = performance.now();
-    let rafId = 0;
     let landedTriggered = false;
     let unfoldTriggered = false;
     let settledTriggered = false;
@@ -513,22 +546,6 @@ export function HeroSwingIntro() {
       rafId = requestAnimationFrame(tick);
     };
 
-    const cleanup = () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", handleResize);
-      scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose());
-          } else {
-            obj.material.dispose();
-          }
-        }
-      });
-      renderer.dispose();
-    };
-
     rafId = requestAnimationFrame(tick);
     return cleanup;
   }, []);
@@ -545,7 +562,7 @@ export function HeroSwingIntro() {
   return (
     <section
       id="home-hero"
-      className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-[#FAF8F5] px-4 text-[#1D3557]"
+      className="relative flex min-h-[100svh] w-full flex-col items-center justify-center overflow-hidden bg-[#FAF8F5] px-4 text-[#1D3557]"
     >
       {/* 3D Batter Swing WebGL Stage (crossfades smoothly out right as the 2D ball takes over) */}
       {showWebGL && (
@@ -589,7 +606,7 @@ export function HeroSwingIntro() {
         initial={false}
         animate={unfolded ? { opacity: 1 } : { opacity: 0 }}
         transition={{ duration: 0.45, delay: animateUnfold && unfolded ? 0.72 : 0 }}
-        className={`group absolute bottom-8 left-1/2 z-10 -translate-x-1/2 text-xs font-medium tracking-[0.2em] text-[#1D3557]/55 transition-colors hover:text-[#1D3557] ${
+        className={`group absolute bottom-[calc(2rem+env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 text-xs font-medium tracking-[0.2em] text-[#1D3557]/55 transition-colors hover:text-[#1D3557] ${
           unfolded ? "cursor-pointer" : "pointer-events-none"
         }`}
       >

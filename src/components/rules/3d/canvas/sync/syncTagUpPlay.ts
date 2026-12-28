@@ -1,7 +1,9 @@
 import { setPawnPose, updatePawnAnimation } from "@/components/characters/3d";
+import { applyUmpireIdlePose } from "@/components/shared/3d/umpirePose";
 import { FIELD_COORDS } from "@/components/stadium/3d/StadiumField";
 import {
   RULE_ANIM_DEFAULTS,
+  applyUmpireOutGesture,
   applyUmpireSafeGesture,
   calcSwingU,
   lerpAngle,
@@ -75,19 +77,18 @@ export function syncTagUpPlay(
         FIELD_COORDS.first.z - actor.homePosition.z
       );
       updatePawnAnimation(actor.rig, elapsed * RULE_ANIM_DEFAULTS.RUN_CADENCE.SPRINT, idx * 0.35);
-    } else if (u < 0.98) {
-      // Caught out -> jog calmly around 1B foul side back toward 3B dugout
+    } else if (u < 0.72) {
+      // Caught out -> jog past the 1B coach's box into the 1B-side dugout without crossing home plate
       if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
       const exitWps: [number, number, number][] = [
         [FIELD_COORDS.first.x, 0, FIELD_COORDS.first.z],
-        [4.2, 0, -2.0],
-        [1.2, 0, 0.9],
-        [...RULE_ANIM_DEFAULTS.OFFENSE_DUGOUT],
+        [5.05, 0, -2.2],
+        [6.6, 0, -0.3],
       ];
       movePawnAlongWaypoints(
         actor.rig,
         exitWps,
-        (u - 0.46) / 0.52,
+        (u - 0.46) / 0.26,
         elapsed,
         idx * 0.35,
         RULE_ANIM_DEFAULTS.RUN_CADENCE.JOG
@@ -98,32 +99,64 @@ export function syncTagUpPlay(
   } else if (actor.id === "off-r3") {
     actor.handBall.visible = false;
     actor.gloveBall.visible = false;
-    if (u < catchU) {
-      // Tag-up stance: foot planted on 3rd base watching LF catch
+    const tagLeaveU = catchU + 0.012;
+    const retreatEndU = Math.min(catchU - 0.1, flight.hitU + 0.1);
+    const scoreU = Math.max(tagLeaveU + 0.12, homeArriveU - 0.025);
+    const baseX = actor.homePosition.x;
+    const baseZ = actor.homePosition.z;
+    const leadX = baseX + (FIELD_COORDS.home.x - baseX) * 0.14;
+    const leadZ = baseZ + (FIELD_COORDS.home.z - baseZ) * 0.14;
+    const retreatYaw = Math.atan2(baseX - leadX, baseZ - leadZ);
+    const lfYaw = Math.atan2(flyTarget[0] - baseX, flyTarget[2] - baseZ);
+
+    if (u < flight.hitU) {
+      // Already stationed in a compact static lead off 3rd base watching the pitcher
       if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
-      actor.rig.root.position.copy(actor.homePosition);
+      actor.rig.root.position.set(leadX, 0, leadZ);
       actor.rig.root.rotation.y = Math.atan2(
-        flyTarget[0] - actor.homePosition.x,
-        flyTarget[2] - actor.homePosition.z
+        FIELD_COORDS.mound.x - leadX,
+        FIELD_COORDS.mound.z - leadZ
       );
-      actor.rig.bodyPivot.rotation.x = 0.14;
-    } else if (u < 0.62) {
-      // Sprint fast from 3B to home plate right after catch!
-      const rt = (u - catchU) / Math.max(0.01, 0.62 - catchU);
+      actor.rig.bodyPivot.rotation.x = 0.1;
+      actor.rig.headGroup.rotation.x = 0;
+    } else if (u < retreatEndU) {
+      // Fly ball hit: quickly retreat back onto 3rd base to tag up
+      const bt = (u - flight.hitU) / Math.max(0.01, retreatEndU - flight.hitU);
+      const bs = bt * bt * (3 - 2 * bt);
       if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
       actor.rig.root.position.set(
-        actor.homePosition.x + (FIELD_COORDS.home.x - actor.homePosition.x) * rt,
+        leadX + (baseX - leadX) * bs,
         0,
-        actor.homePosition.z + (FIELD_COORDS.home.z - actor.homePosition.z) * rt
+        leadZ + (baseZ - leadZ) * bs
+      );
+      actor.rig.root.rotation.y = retreatYaw;
+      updatePawnAnimation(actor.rig, elapsed * 1.25, idx * 0.35);
+    } else if (u < tagLeaveU) {
+      // Foot planted on 3rd base: turn toward LF and look up watching the catch
+      if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+      actor.rig.root.position.set(baseX, 0, baseZ);
+      const lookT = Math.min(1, (u - retreatEndU) / 0.05);
+      actor.rig.root.rotation.y = lerpAngle(retreatYaw, lfYaw, lookT);
+      actor.rig.bodyPivot.rotation.x = 0.14;
+      actor.rig.headGroup.rotation.x =
+        u < catchU ? -0.24 * lookT : -0.1 * (1 - (u - catchU) / 0.012);
+    } else if (u < scoreU) {
+      // Realistic sprint from 3B to home plate right after seeing the catch
+      const rt = (u - tagLeaveU) / Math.max(0.01, scoreU - tagLeaveU);
+      if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
+      actor.rig.root.position.set(
+        baseX + (FIELD_COORDS.home.x - baseX) * rt,
+        0,
+        baseZ + (FIELD_COORDS.home.z - baseZ) * rt
       );
       actor.rig.root.rotation.y = Math.atan2(
-        FIELD_COORDS.home.x - actor.homePosition.x,
-        FIELD_COORDS.home.z - actor.homePosition.z
+        FIELD_COORDS.home.x - baseX,
+        FIELD_COORDS.home.z - baseZ
       );
-      updatePawnAnimation(actor.rig, elapsed * 1.65, idx * 0.35);
-    } else if (u < 0.86) {
+      updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
+    } else if (u < 0.9) {
       // Scored safely -> jog off to 3B dugout
-      const et = (u - 0.62) / 0.24;
+      const et = (u - scoreU) / Math.max(0.01, 0.9 - scoreU);
       if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
       actor.rig.root.position.set(
         FIELD_COORDS.home.x + (-5.8 - FIELD_COORDS.home.x) * et,
@@ -140,54 +173,97 @@ export function syncTagUpPlay(
       flyTarget[0] - actor.homePosition.x,
       flyTarget[2] - actor.homePosition.z
     );
-    const rawX = flyTarget[0] - actor.homePosition.x;
-    const rawZ = flyTarget[2] - actor.homePosition.z;
-    const rawLen = Math.hypot(rawX, rawZ) || 1;
-    const gloveOffX = (0.24 * rawZ + 0.472 * rawX) / rawLen;
-    const gloveOffZ = (-0.24 * rawX + 0.472 * rawZ) / rawLen;
+    const catchYaw = Math.atan2(-flyTarget[0], -flyTarget[2]);
+    const gloveOffX = 0.24 * Math.cos(catchYaw) + 0.42 * Math.sin(catchYaw);
+    const gloveOffZ = -0.24 * Math.sin(catchYaw) + 0.42 * Math.cos(catchYaw);
     const catchStandX = flyTarget[0] - gloveOffX;
     const catchStandZ = flyTarget[2] - gloveOffZ;
+    const readyHomeYaw = Math.atan2(-actor.homePosition.x, -actor.homePosition.z);
+    const lfDist = Math.hypot(
+      catchStandX - actor.homePosition.x,
+      catchStandZ - actor.homePosition.z
+    );
+    const lfArriveU = Math.min(
+      catchU - 0.04,
+      0.14 + Math.max(0.04, lfDist / (2.8 * Math.max(1, flight.cycleDuration)))
+    );
 
     if (u < 0.14) {
-      if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+      if (actor.rig.pose !== "action") setPawnPose(actor.rig, "action");
       actor.rig.root.position.copy(actor.homePosition);
-      actor.rig.root.rotation.y = yawToCatch;
+      actor.rig.root.rotation.y = readyHomeYaw;
+      actor.handBall.visible = false;
+      actor.gloveBall.visible = false;
+    } else if (u < lfArriveU) {
+      // Sprint briskly (~2.8 u/s) to get under the fly ball
+      const t = (u - 0.14) / Math.max(0.01, lfArriveU - 0.14);
+      if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
+      updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
+      actor.rig.root.position.set(
+        actor.homePosition.x + (catchStandX - actor.homePosition.x) * t,
+        0,
+        actor.homePosition.z + (catchStandZ - actor.homePosition.z) * t
+      );
+      actor.rig.root.rotation.y = lerpAngle(readyHomeYaw, yawToCatch, Math.min(1, t * 3));
       actor.handBall.visible = false;
       actor.gloveBall.visible = false;
     } else if (u < catchU) {
-      const t = (u - 0.14) / Math.max(0.01, catchU - 0.14);
-      const s = t * t * (3 - 2 * t);
-      if (t < 0.82) {
-        if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
-        updatePawnAnimation(actor.rig, elapsed * 1.35, idx * 0.35);
-      } else if (actor.rig.pose !== "idle") {
-        setPawnPose(actor.rig, "idle");
-      }
-      actor.rig.root.position.set(
-        actor.homePosition.x + (catchStandX - actor.homePosition.x) * s,
-        0,
-        actor.homePosition.z + (catchStandZ - actor.homePosition.z) * s
-      );
-      actor.rig.root.rotation.y = yawToCatch;
-      if (t >= 0.72) {
-        const lift = Math.min(1, (t - 0.72) / 0.28);
-        actor.rig.leftHandAnchor.position.set(0.24, 0.46 + 0.48 * lift, 0.34 + 0.08 * lift);
-        actor.rig.headGroup.rotation.x = -0.3 * lift;
-      }
+      // Camped under the fly ball: square up toward infield, look up & raise glove
+      if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+      actor.rig.root.position.set(catchStandX, 0, catchStandZ);
+      const settleT = Math.min(1, (u - lfArriveU) / 0.05);
+      actor.rig.root.rotation.y = lerpAngle(yawToCatch, catchYaw, settleT);
+      actor.rig.leftHandAnchor.position.set(0.24, 0.46 + 0.48 * settleT, 0.34 + 0.08 * settleT);
+      actor.rig.headGroup.rotation.x = -0.3 * settleT;
       actor.handBall.visible = false;
       actor.gloveBall.visible = false;
     } else if (u < throwU) {
-      // Caught fly ball -> pivot toward home plate & cock arm for throw
+      // Caught fly ball -> bring glove to chest, reach right hand into glove, extract ball & cock to throw
       if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
       actor.rig.root.position.set(catchStandX, 0, catchStandZ);
-      actor.rig.root.rotation.y = Math.atan2(-0.18 - catchStandX, -0.45 - catchStandZ);
+      const throwYaw = Math.atan2(-0.18 - catchStandX, -0.45 - catchStandZ);
       const pt = (u - catchU) / Math.max(0.01, throwU - catchU);
-      if (pt < 0.4) {
-        actor.rig.leftHandAnchor.position.set(0.24, 0.88, 0.4);
+      actor.rig.root.rotation.y = lerpAngle(catchYaw, throwYaw, Math.min(1, pt * 2.2));
+      if (pt < 0.36) {
+        // Beat 1: Catch recoil + bring glove to chest while right hand reaches into glove pocket
+        const t = pt / 0.36;
+        const s = t * t * (3 - 2 * t);
+        actor.rig.headGroup.rotation.x = -0.3 * (1 - s);
+        actor.rig.bodyPivot.rotation.set(0.06 * s, -0.1 * s, 0);
+        actor.rig.leftHandAnchor.position.set(
+          0.24 - 0.18 * s,
+          0.94 - 0.34 * s,
+          0.42 - 0.06 * s
+        );
+        actor.rig.rightHandAnchor.position.set(
+          -0.37 + 0.35 * s,
+          0.34 + 0.26 * s,
+          0.08 + 0.28 * s
+        );
         actor.gloveBall.visible = true;
         actor.handBall.visible = false;
+      } else if (pt < 0.62) {
+        // Beat 2: Right hand pulls ball cleanly out of glove and loads back behind shoulder
+        const t = (pt - 0.36) / 0.26;
+        const s = t * t * (3 - 2 * t);
+        actor.rig.headGroup.rotation.x = 0;
+        actor.rig.bodyPivot.rotation.set(0.06 - 0.1 * s, -0.1 - 0.26 * s, 0);
+        actor.rig.leftHandAnchor.position.set(
+          0.06 + 0.28 * s,
+          0.6 - 0.12 * s,
+          0.36 - 0.02 * s
+        );
+        actor.rig.rightHandAnchor.position.set(
+          -0.02 - 0.4 * s,
+          0.6 + 0.28 * s,
+          0.36 - 0.62 * s
+        );
+        actor.gloveBall.visible = false;
+        actor.handBall.visible = true;
       } else {
-        const throwPhase = 0.08 + 0.16 * ((pt - 0.4) / 0.6);
+        // Beat 3: Whip arm forward into crisp release at throwU
+        const t = (pt - 0.62) / 0.38;
+        const throwPhase = 0.163 + 0.077 * t;
         applyThrowPose(actor, throwPhase, 0.24, true);
         actor.gloveBall.visible = false;
       }
@@ -202,40 +278,42 @@ export function syncTagUpPlay(
       actor.gloveBall.visible = false;
     }
   } else if (actor.rig.role === "catcher") {
-    // Step out in front of home plate facing LF to receive throw, then sweep glove to attempt tag
+    // Step out briskly (~2.6 u/s) in front of home plate facing LF to receive throw, then sweep glove to tag
     const standX = -0.18;
     const standZ = -0.45;
+    const catcherDist = Math.hypot(standX - actor.homePosition.x, standZ - actor.homePosition.z);
+    const catcherSpanU = Math.max(0.05, catcherDist / (2.6 * Math.max(1, flight.cycleDuration)));
     if (u < 0.22) {
       if (actor.rig.pose !== "action") setPawnPose(actor.rig, "action");
       actor.rig.root.position.copy(actor.homePosition);
       actor.rig.root.rotation.y = Math.PI;
       actor.gloveBall.visible = false;
       actor.handBall.visible = false;
-    } else {
-      const moveT = Math.min(1, (u - 0.22) / 0.14);
-      const moveS = moveT * moveT * (3 - 2 * moveT);
-      if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
-      actor.rig.bodyPivot.position.y = 0.015 * (1 - moveS);
-      actor.rig.torsoGroup.scale.set(
-        1.06 - 0.06 * moveS,
-        0.76 + 0.24 * moveS,
-        1.08 - 0.08 * moveS
-      );
-      actor.rig.torsoGroup.rotation.x = 0.16 * (1 - moveS);
-      actor.rig.headGroup.position.set(0, 0.701 + (0.837 - 0.701) * moveS, 0.05 * (1 - moveS));
-      actor.rig.headGroup.rotation.x = -0.06 * (1 - moveS);
+    } else if (u < 0.22 + catcherSpanU) {
+      const moveT = (u - 0.22) / catcherSpanU;
+      if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
+      updatePawnAnimation(actor.rig, elapsed * 1.35, idx * 0.35);
       actor.rig.root.position.set(
-        actor.homePosition.x + (standX - actor.homePosition.x) * moveS,
+        actor.homePosition.x + (standX - actor.homePosition.x) * moveT,
         0,
-        actor.homePosition.z + (standZ - actor.homePosition.z) * moveS
+        actor.homePosition.z + (standZ - actor.homePosition.z) * moveT
       );
+      actor.rig.root.rotation.y = Math.atan2(
+        standX - actor.homePosition.x,
+        standZ - actor.homePosition.z
+      );
+      actor.gloveBall.visible = false;
+      actor.handBall.visible = false;
+    } else {
+      if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+      actor.rig.root.position.set(standX, 0, standZ);
       const faceLfYaw = Math.atan2(flyTarget[0] - standX, flyTarget[2] - standZ);
       if (u < homeArriveU) {
         actor.rig.root.rotation.y = faceLfYaw;
         actor.rig.leftHandAnchor.position.set(0.24, 0.62, 0.42);
         actor.gloveBall.visible = false;
       } else {
-        const tagAge = Math.min(1, (u - homeArriveU) / 0.14);
+        const tagAge = Math.min(1, (u - homeArriveU) / 0.1);
         if (tagAge < 0.22) {
           const ct = tagAge / 0.22;
           const recoil = Math.sin(ct * Math.PI) * 0.08;
@@ -262,35 +340,48 @@ export function syncTagUpPlay(
       actor.handBall.visible = false;
     }
   } else if (actor.rig.role === "umpire") {
-    if (u < 0.64) {
+    const outCallU = catchU + 0.015;
+    const outEndU = Math.min(homeArriveU - 0.03, outCallU + 0.16);
+    const safeCallU = homeArriveU + 0.105;
+    const safeEndU = Math.min(0.95, safeCallU + 0.16);
+    const lfFacing = Math.atan2(
+      flyTarget[0] - FIELD_COORDS.umpire.x,
+      flyTarget[2] - FIELD_COORDS.umpire.z
+    );
+
+    if (u >= outCallU && u < outEndU) {
+      // Call fly-out OUT! facing left field right after the catch
       setPawnPose(actor.rig, "idle");
-      actor.rig.root.rotation.y =
-        u < throwU
-          ? Math.atan2(
-              flyTarget[0] - FIELD_COORDS.umpire.x,
-              flyTarget[2] - FIELD_COORDS.umpire.z
-            )
-          : Math.PI;
-    } else {
-      // Spread both arms wide horizontally for SAFE! at home plate
+      actor.rig.root.rotation.y = lfFacing;
+      applyUmpireOutGesture(actor.rig, u, outCallU, 0.035, 0.065);
+    } else if (u >= safeCallU && u < safeEndU) {
+      // Call SAFE! at home plate after catcher finishes tag sweep
       setPawnPose(actor.rig, "idle");
       actor.rig.root.rotation.y = Math.PI;
-      applyUmpireSafeGesture(actor.rig, u, 0.64);
+      applyUmpireSafeGesture(actor.rig, u, safeCallU, 0.055);
+    } else {
+      applyUmpireIdlePose(actor.rig);
+      actor.rig.root.rotation.y = u < outCallU ? lfFacing : Math.PI;
     }
   } else {
-    // Other fielders in Tag-up: CF backs up LF, SS takes cutoff, 3B/2B/1B cover bases, RF shifts to back up
-    const tagUpMove: Record<string, { to: [number, number, number]; start: number; end: number }> = {
-      "def-CF": { to: [-3.2, 0, -14.0], start: 0.15, end: 0.46 },
-      "def-SS": { to: [-3.2, 0, -8.8], start: 0.15, end: 0.44 },
-      "def-3B": { to: [-4.1, 0, -4.6], start: 0.15, end: 0.38 },
-      "def-2B": { to: [0.2, 0, -8.9], start: 0.15, end: 0.42 },
-      "def-1B": { to: [4.2, 0, -4.6], start: 0.15, end: 0.4 },
-      "def-RF": { to: [4.8, 0, -10.5], start: 0.16, end: 0.46 },
+    // Other fielders in Tag-up: move at ~2.8 u/s matching runner pace
+    const tagUpMove: Record<string, { to: [number, number, number]; start: number }> = {
+      "def-CF": { to: [-3.2, 0, -14.0], start: 0.15 },
+      "def-SS": { to: [-3.2, 0, -8.8], start: 0.15 },
+      "def-3B": { to: [-4.1, 0, -4.6], start: 0.15 },
+      "def-2B": { to: [0.2, 0, -8.9], start: 0.15 },
+      "def-1B": { to: [4.2, 0, -4.6], start: 0.15 },
+      "def-RF": { to: [4.8, 0, -10.5], start: 0.16 },
     };
     const mv = tagUpMove[actor.id];
     const lfYaw = Math.atan2(flyTarget[0] - actor.homePosition.x, flyTarget[2] - actor.homePosition.z);
     if (mv) {
       const destV = tmpV3.set(mv.to[0], mv.to[1], mv.to[2]);
+      const moveDist = Math.hypot(
+        mv.to[0] - actor.homePosition.x,
+        mv.to[2] - actor.homePosition.z
+      );
+      const mvEnd = mv.start + Math.max(0.03, moveDist / (2.8 * Math.max(1, flight.cycleDuration)));
       const moveYaw = Math.atan2(mv.to[0] - actor.homePosition.x, mv.to[2] - actor.homePosition.z);
       const homeYaw = Math.atan2(-0.18 - mv.to[0], -0.45 - mv.to[2]);
       const destLfYaw = Math.atan2(flyTarget[0] - mv.to[0], flyTarget[2] - mv.to[2]);
@@ -299,18 +390,17 @@ export function syncTagUpPlay(
         actor.rig.root.position.copy(actor.homePosition);
         actor.rig.root.rotation.y =
           u < 0.11 ? actor.homeRotationY : lerpAngle(actor.homeRotationY, lfYaw, (u - 0.11) / 0.08);
-      } else if (u < mv.end) {
-        const t = (u - mv.start) / (mv.end - mv.start);
-        const s = t * t * (3 - 2 * t);
+      } else if (u < mvEnd) {
+        const t = (u - mv.start) / Math.max(0.01, mvEnd - mv.start);
         if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
-        actor.rig.root.position.lerpVectors(actor.homePosition, destV, s);
-        actor.rig.root.rotation.y = lerpAngle(lfYaw, moveYaw, t * 2.5);
-        updatePawnAnimation(actor.rig, elapsed * 1.3, idx * 0.35);
+        actor.rig.root.position.lerpVectors(actor.homePosition, destV, t);
+        actor.rig.root.rotation.y = lerpAngle(lfYaw, moveYaw, Math.min(1, t * 3));
+        updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
       } else {
         if (actor.rig.pose !== "action") setPawnPose(actor.rig, "action");
         actor.rig.root.position.copy(destV);
         const targetYaw = u < throwU ? destLfYaw : homeYaw;
-        actor.rig.root.rotation.y = lerpAngle(moveYaw, targetYaw, (u - mv.end) / 0.12);
+        actor.rig.root.rotation.y = lerpAngle(moveYaw, targetYaw, (u - mvEnd) / 0.08);
         if (u >= throwU) {
           actor.rig.root.rotation.y = lerpAngle(destLfYaw, homeYaw, (u - throwU) / 0.12);
         }

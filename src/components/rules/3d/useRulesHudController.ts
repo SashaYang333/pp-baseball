@@ -13,6 +13,7 @@ import {
   type ComicChapterId,
   type ComicSlide,
 } from "@/data/rules";
+import { trackUmamiEvent } from "@/lib/analytics/umami";
 import type { CameraPoseSnapshot } from "./Rules3DCanvas";
 
 export interface RulesHudViewProps {
@@ -81,9 +82,13 @@ export function useRulesHudController({
   const [isHudCollapsed, setIsHudCollapsed] = useState(false);
 
   const cameraReaderRef = useRef<(() => CameraPoseSnapshot | null) | null>(null);
+  const lastTrackedSlideRef = useRef<string | null>(null);
   const isDebugMode = useSyncExternalStore(
     subscribePopState,
-    () => new URLSearchParams(window.location.search).get("debug") === "1",
+    () => {
+      if (process.env.NODE_ENV === "production") return false;
+      return new URLSearchParams(window.location.search).get("debug") === "1";
+    },
     () => false
   );
 
@@ -100,6 +105,7 @@ export function useRulesHudController({
   const handleSelectChapter = useCallback(
     (nextId: ComicChapterId) => {
       if (nextId === chapterId) return;
+      trackUmamiEvent("rules_chapter_select", { chapterId: nextId });
       setChapterId(nextId);
       setSlideIndex(0);
       setReplayTrigger((n) => n + 1);
@@ -137,6 +143,18 @@ export function useRulesHudController({
   }, []);
 
   useEffect(() => {
+    const key = `${chapter.id}:${slide.id}`;
+    if (lastTrackedSlideRef.current === key) return;
+    lastTrackedSlideRef.current = key;
+    trackUmamiEvent("rules_slide_view", {
+      chapterId: chapter.id,
+      slideId: slide.id,
+      slideIndex,
+      totalSlides: slides.length,
+    });
+  }, [chapter.id, slide.id, slideIndex, slides.length]);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("s") === slide.id && !params.has("p")) return;
     const hadSearch = Boolean(window.location.search);
@@ -164,6 +182,16 @@ export function useRulesHudController({
   useEffect(() => {
     if (disableKeyboardNav) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (
+        el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          el.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === "ArrowLeft") handlePrev();
       if (e.key === "ArrowRight") handleNext();
     };

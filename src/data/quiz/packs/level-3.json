@@ -1,0 +1,1281 @@
+[
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-001-time-play-two-out-tag",
+    "level": 3,
+    "tags": ["rules"],
+    "ruleStandard": "OBR",
+    "title": "2 出局安打：三垒跑者先踩本垒，1 秒后一垒跑者冲三垒被触杀！这分算吗？",
+    "situationSummary": "八局上 · 2 出局 · 一三垒有人",
+    "situation": {
+      "inning": 8,
+      "half": "TOP",
+      "awayScore": 3,
+      "homeScore": 4,
+      "balls": 1,
+      "strikes": 1,
+      "outs": 2,
+      "bases": { "first": true, "second": false, "third": true }
+    },
+    "question": {
+      "perspectiveRole": "主审裁判",
+      "prompt": "2 出局一三垒有人，打者敲出右外野安打（已安全踏上一垒）。三垒跑者提前跑回并踩到本垒板；**1 秒钟后**，贪心的原一垒跑者试图一路冲三垒，被右外野手传三垒触杀成第 3 出局。三垒跑者这 1 分有效吗？",
+      "options": [
+        {
+          "id": "A",
+          "text": "有效！这是非强迫的[[时间出局|time-play]]，第 3 出局不是打者一垒前出局也不是封杀，先踩本垒即得分",
+          "isCorrect": true,
+          "rebuttal": "正确！打者已经安全上一垒、原一垒跑者上二垒也已满足强制义务，他在三垒被触杀纯粹属于时间出局，得分有效！"
+        },
+        {
+          "id": "B",
+          "text": "无效！只要同一个 Play 出现第 3 出局，所有跑回本垒的分数一律取消",
+          "isCorrect": false,
+          "rebuttal": "千万别被常见口诀误导！只有“打者一垒前出局”或“强迫出局”才会抹掉得分，触杀出局比的是时间先后！"
+        },
+        {
+          "id": "C",
+          "text": "只要原一垒跑者被迫冲过二垒，整条跑垒链就还算强迫出局，得分取消",
+          "isCorrect": false,
+          "rebuttal": "原一垒跑者的强制终点只是二垒！他一踏上二垒就不再受强迫，冲三垒被抓纯属个人冒险触杀。"
+        },
+        {
+          "id": "D",
+          "text": "必须由防守方提出申诉才决定要不要取消这 1 分",
+          "isCorrect": false,
+          "rebuttal": "时间出局的先后顺序由裁判组直接根据事实裁决，不涉及申诉机制。"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "这是老球迷也容易搞混的经典考点：**[[时间出局（Time Play）|time-play]]**。规则只规定在以下两种第 3 出局时才抹消同局得分：①打者跑者在踏上一垒前出局；②任何跑者在强制垒被[[封杀|force-out]]。本题打者已安全上一垒、一垒跑者也已安全通过强制的二垒，他在冲三垒时被[[触杀|tag-out]]完全是非强迫出局——因此只要三垒跑者**先于**触杀发生那一瞬踩到本垒，分数有效！",
+      "keyTakeaway": "非强迫触杀看时间表：先踩本垒后被杀 = 得分有效！",
+      "pitfall": "同理，这也是为什么遇到“本垒即将得分 + 前面还有贪心多冲的跑者”时，防守方如果来不及传本垒，就必须**赶在对方踩本垒之前**火速触杀那名多跑的队友！",
+      "steps": [
+        {
+          "stepId": "step-1-score-first",
+          "title": "① 打者安打上一垒，三垒跑者先踏本垒板（1.2s）",
+          "detail": "打者安全踏上一垒后所有强制进垒义务已完成；三垒跑者率先踏回本垒板（此时客队暂记 +1 分）。"
+        },
+        {
+          "stepId": "step-2-tag-later",
+          "title": "② 一垒跑者贪心冲三垒被触杀（2.1s），得分依然有效！",
+          "detail": "因触杀发生晚于本垒踩垒，且属非强迫出局，第 3 出局终结半局的同时保留刚刚得到的 1 分（4:4 扳平）！"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "overview" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r1", "role": "runner", "team": "offense", "at": "1B_LEAD", "badge": "一垒跑者 (贪冲三垒)" },
+        { "id": "off-r3", "role": "runner", "team": "offense", "at": "3B_LEAD", "badge": "三垒跑者" },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME", "badge": "主审", "highlight": true }
+      ],
+      "actorOverrides": {
+        "def-RF": { "badge": "右外野手" },
+        "def-3B": { "badge": "三垒手" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 2.1,
+        "freezeAtSec": 2.1,
+        "ballEvents": [
+          { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.55, "apex": 0.1 },
+          { "kind": "liner", "from": "HOME", "to": "RF", "startSec": 0.55, "durationSec": 1.4, "apex": 0.9 }
+        ],
+        "actorMoves": [
+          { "actorId": "off-bat", "action": "swing", "startSec": 0.25, "durationSec": 0.7 },
+          { "actorId": "off-bat", "to": "1B", "startSec": 0.75, "durationSec": 1.3, "dropBat": true },
+          { "actorId": "off-r3", "to": { "anchor": "HOME", "offset": [-1.2, 0, -1.2] }, "startSec": 0.6, "durationSec": 1.45 },
+          { "actorId": "off-r1", "to": "2B", "startSec": 0.6, "durationSec": 1.45 },
+          { "actorId": "def-RF", "to": "RF", "faceTo": "HOME", "startSec": 0.7, "durationSec": 1.35, "pickupBallAtEnd": true },
+          { "actorId": "def-3B", "to": "3B_COVER", "faceTo": "RF", "startSec": 0.8, "durationSec": 1.2 }
+        ],
+        "guides": [
+          { "type": "dashed_arc", "from": "HOME", "to": "RF", "apex": 0.9, "color": "#F59E0B", "showWhen": "always" },
+          { "type": "ground_ring", "at": "HOME", "color": "#10B981", "pulse": true, "showWhen": "frozen", "label": "先踩本垒" },
+          { "type": "ground_ring", "at": "3B", "color": "#E63946", "pulse": true, "showWhen": "frozen", "label": "后续冲三垒" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-score-first",
+            "durationSec": 1.15,
+            "actorMoves": [
+              { "actorId": "off-r3", "to": "HOME", "startSec": 0.0, "durationSec": 0.65 },
+              { "actorId": "off-r1", "to": { "anchor": "3B", "offset": [1.8, 0, -1.8] }, "startSec": 0.0, "durationSec": 1.1 },
+              { "actorId": "def-RF", "faceTo": "3B_COVER", "action": "throw", "startSec": 0.35, "durationSec": 0.5 }
+            ],
+            "ballEvents": [
+              { "kind": "throw", "from": "RF", "to": "3B_COVER", "startSec": 0.6, "durationSec": 0.9, "apex": 0.7 }
+            ],
+            "scoreboardPatch": { "awayScore": 4 },
+            "highlights": { "bases": ["home"] }
+          },
+          {
+            "stepId": "step-2-tag-later",
+            "durationSec": 1.35,
+            "actorMoves": [
+              { "actorId": "off-r1", "to": { "anchor": "3B", "offset": [0.55, 0, -0.55] }, "startSec": 0.0, "durationSec": 0.7 },
+              { "actorId": "def-3B", "action": "tag", "faceTo": "2B", "startSec": 0.3, "durationSec": 0.55, "gloveBallAtEnd": true }
+            ],
+            "guides": [
+              { "type": "dashed_arc", "from": "RF", "to": "3B_COVER", "apex": 0.7, "color": "#2563EB", "label": "虽第3出局 · 但得分保留" }
+            ],
+            "umpireCall": { "type": "out", "label": "OUT! 但得分算！", "atSec": 0.65 },
+            "highlights": { "bases": ["third", "home"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-002-fourth-out-appeal",
+    "level": 3,
+    "tags": ["rules"],
+    "ruleStandard": "OBR",
+    "title": "第四出局神操作：已经三出局了，防守方还能再拿一个“第 4 出局”取消得分？",
+    "situationSummary": "九局上 · 1 出局 · 二三垒有人",
+    "situation": {
+      "inning": 9,
+      "half": "TOP",
+      "awayScore": 2,
+      "homeScore": 2,
+      "balls": 0,
+      "strikes": 1,
+      "outs": 1,
+      "bases": { "first": false, "second": true, "third": true }
+    },
+    "question": {
+      "perspectiveRole": "防守方队长 / 裁判",
+      "prompt": "1 出局二三垒有人，打者击出左外野深飞球被接杀（第 2 出局）。**三垒跑者提前离垒**先冲回本垒踩垒，守方看到二垒跑者也提前离垒冲三垒，先拿球踩二垒[[申诉|appeal]]成功抓到第 3 出局。但按时间顺序，三垒跑者在二垒申诉之前已经踩了本垒！守方退场前还能用球踩三垒再申诉吗？",
+      "options": [
+        {
+          "id": "A",
+          "text": "可以！这叫“[[第四出局|fourth-out]]”规则：用三垒的提前离垒申诉替换掉原来的第 3 出局，原本这 1 分立刻取消！",
+          "isCorrect": true,
+          "rebuttal": "正确！为了防止漏洞，OBR 允许守方在退离场地前再申诉一个能影响得分的“第四出局”来取代原本的第 3 出局！"
+        },
+        {
+          "id": "B",
+          "text": "不行！一旦出现第 3 个出局，半局已经结束了，绝不允许拿第 4 个出局",
+          "isCorrect": false,
+          "rebuttal": "正因为二垒跑者的出局晚于三垒得分（如果只认第 3 出局就会被对方偷走 1 分），规则特意开了“第四出局（Fourth Out）”条款补救！"
+        },
+        {
+          "id": "C",
+          "text": "三垒跑者已经踩到本垒且进入休息区，无法再对他提申诉",
+          "isCorrect": false,
+          "rebuttal": "只要防守队员全体还没全部越过边线离开球场（且符合申诉时机），进休息区一样可以申诉他提前离垒！"
+        },
+        {
+          "id": "D",
+          "text": "不用再踩三垒了，裁判看二垒出局了会自动把三垒的分也取消",
+          "isCorrect": false,
+          "rebuttal": "提前离垒属于“申诉判罚”，二垒的出局是时间出局，不会自动连坐三垒，守方必须持球再踩三垒申诉一次！"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "OBR 规则 5.09(c) 中的超级隐藏规则——**[[第四出局（Fourth Out）|fourth-out]]**！在本局里，第 2 出局（飞球接杀）和第 3 出局（二垒回垒申诉）发生时，提前起跑的三垒跑者已经先踩了本垒；如果防守方直接开心走回休息区，那 1 分就会因为“时间出局”而有效！但只要守方内野手在**全体退离场地之前**持球再踩一下三垒提出[[申诉|appeal]]，裁判判定三垒跑者也提前离垒后，即以这“第四出局”取代原来的第 3 出局，得分取消！",
+      "keyTakeaway": "退场前补提“第四出局”申诉，专门克制“提前跑本垒偷分”！",
+      "pitfall": "即使在大联盟转播里，几年才会见到一次真正触发第四出局的神级意识画面。",
+      "steps": [
+        {
+          "stepId": "step-1-early-leave-and-3rd-out",
+          "title": "① 接杀后二三垒双双偷跑，二垒先被申诉成第 3 出局",
+          "detail": "左外野接杀打者（2 出局），提前离垒的三垒跑者抢先踏本垒；守方先传二垒申诉二垒跑者抓下第 3 出局，但得分暂有效！"
+        },
+        {
+          "stepId": "step-2-fourth-out-appeal",
+          "title": "② 守方退场前立刻传三垒补申诉（第四出局），得分取消！",
+          "detail": "二垒手敏锐发现三垒跑者也提前离垒，在全队走回休息区前把球传给三垒手踩垒申诉，裁判判第四出局取代第 3 出局，得分作废！"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "overview" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r2", "role": "runner", "team": "offense", "at": "2B_LEAD", "badge": "二垒跑者 (抢跑)" },
+        { "id": "off-r3", "role": "runner", "team": "offense", "at": "3B_LEAD", "badge": "三垒跑者 (抢跑)" },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME", "badge": "主审" }
+      ],
+      "actorOverrides": {
+        "def-LF": { "badge": "左外野手" },
+        "def-2B": { "badge": "二垒手 (神意识)", "highlight": true },
+        "def-3B": { "badge": "三垒手" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 2.0,
+        "freezeAtSec": 2.0,
+        "ballEvents": [
+          { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.5, "apex": 0.1 },
+          { "kind": "fly", "from": "HOME", "to": "LF", "startSec": 0.5, "durationSec": 1.35, "apex": 3.4 }
+        ],
+        "actorMoves": [
+          { "actorId": "off-bat", "action": "swing", "startSec": 0.2, "durationSec": 0.65 },
+          { "actorId": "def-LF", "to": "LF", "faceTo": "HOME", "startSec": 0.6, "durationSec": 1.25, "action": "catch", "gloveBallAtEnd": true },
+          { "actorId": "off-r3", "to": "HOME", "startSec": 1.15, "durationSec": 0.85 },
+          { "actorId": "off-r2", "to": "3B", "startSec": 1.15, "durationSec": 0.85 },
+          { "actorId": "def-2B", "to": "2B_COVER", "faceTo": "LF", "startSec": 0.8, "durationSec": 1.0 },
+          { "actorId": "def-3B", "to": "3B_COVER", "faceTo": "2B", "startSec": 0.8, "durationSec": 1.0 }
+        ],
+        "guides": [
+          { "type": "ground_ring", "at": "2B", "color": "#2563EB", "pulse": true, "showWhen": "frozen", "label": "已申诉第3出局" },
+          { "type": "ground_ring", "at": "3B", "color": "#E63946", "pulse": true, "showWhen": "frozen", "label": "还能申诉第4出局吗？" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-early-leave-and-3rd-out",
+            "durationSec": 1.35,
+            "ballEvents": [
+              { "kind": "throw", "from": "LF", "to": "2B_COVER", "startSec": 0.15, "durationSec": 0.8, "apex": 0.65 }
+            ],
+            "actorMoves": [
+              { "actorId": "def-LF", "faceTo": "2B_COVER", "action": "throw", "startSec": 0.0, "durationSec": 0.4 },
+              { "actorId": "def-2B", "action": "catch", "faceTo": "LF", "startSec": 0.9, "durationSec": 0.35, "gloveBallAtEnd": true }
+            ],
+            "umpireCall": { "type": "out", "label": "OUT! 第 3 出局 (暂+1分)", "atSec": 1.05 },
+            "scoreboardPatch": { "outs": 2, "awayScore": 3 },
+            "highlights": { "bases": ["second"] }
+          },
+          {
+            "stepId": "step-2-fourth-out-appeal",
+            "durationSec": 1.5,
+            "camera": { "preset": "infield" },
+            "ballEvents": [
+              { "kind": "throw", "from": "2B_COVER", "to": "3B_COVER", "startSec": 0.2, "durationSec": 0.65, "apex": 0.35 }
+            ],
+            "actorMoves": [
+              { "actorId": "def-2B", "faceTo": "3B_COVER", "action": "throw", "startSec": 0.0, "durationSec": 0.45 },
+              { "actorId": "def-3B", "action": "catch", "faceTo": "2B_COVER", "startSec": 0.8, "durationSec": 0.35, "gloveBallAtEnd": true }
+            ],
+            "guides": [
+              { "type": "dashed_arc", "from": "2B_COVER", "to": "3B_COVER", "apex": 0.35, "color": "#10B981", "label": "退场前补提第四出局！" }
+            ],
+            "umpireCall": { "type": "out", "label": "4TH OUT! 得分取消", "atSec": 0.95 },
+            "scoreboardPatch": { "awayScore": 2 },
+            "highlights": { "bases": ["third"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-003-infield-fly-on-outfield-grass",
+    "level": 3,
+    "tags": ["rules"],
+    "ruleStandard": "OBR",
+    "title": "一二垒有人高飞球飘到“外野绿草皮”上！还适用内野高飞必死球吗？",
+    "situationSummary": "六局下 · 0 出局 · 一二垒有人",
+    "situation": {
+      "inning": 6,
+      "half": "BOT",
+      "awayScore": 1,
+      "homeScore": 0,
+      "balls": 2,
+      "strikes": 0,
+      "outs": 0,
+      "bases": { "first": true, "second": true, "third": false }
+    },
+    "question": {
+      "perspectiveRole": "二垒审 / 规则判断",
+      "prompt": "0 出局一二垒有人，打者打出一颗高高冲天飞球，落点明显飘过了内野红土弧线、位于**二垒后方浅外野草地**上。但二垒手后退几步站稳即可轻松接住。主审应不应该宣告[[内野高飞必死球|infield-fly]]？",
+      "options": [
+        {
+          "id": "A",
+          "text": "适用！判定标准不是“内野红土线”，而是“内野手用普通努力能否接住”",
+          "isCorrect": true,
+          "rebuttal": "正确！很多球迷以为球越过红土就不算内野高飞，其实只要内野手能退后从容接杀，外野草地照样适用！"
+        },
+        {
+          "id": "B",
+          "text": "不适用！只要飞出内野红土到绿草坪上就绝对不算内野高飞",
+          "isCorrect": false,
+          "rebuttal": "规则书明确写着“没有固定分界线”，外野浅区若二垒手/游击手轻松退一步就能稳接，依然属于 Infield Fly。"
+        },
+        {
+          "id": "C",
+          "text": "只有外野手主动冲上来喊接球才算，二垒手接的不算",
+          "isCorrect": false,
+          "rebuttal": "反了！恰恰是因为“内野手”普通努力可接才算；如果连内野手都追不到、必须靠外野手拼命前扑才够到，才不判内野高飞。"
+        },
+        {
+          "id": "D",
+          "text": "只有在 1 出局时才适用，0 出局不能判内野高飞",
+          "isCorrect": false,
+          "rebuttal": "只要“少于 2 出局”（0 出局或 1 出局均可）且一二垒或满垒有人，就符合基本触发条件。"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "在官方规则（OBR）定义中，**[[内野高飞|infield-fly]]从来不以“红土与草坪的交界线”为界**！球场有的草皮浅、有的内野手站位深，真正唯一的判断标准是：**主审/垒审认为这颗球能否被一名内野手以“普通努力（Ordinary Effort）”稳稳接住**。即使落点在外野草皮，只要二垒手或游击手能从容退步就位接杀，一样判 Infield Fly！",
+      "keyTakeaway": "看“内野手能不能轻松接到”，不看草地还是红土！",
+      "pitfall": "在经典季后赛“圣路易红雀 vs 亚特兰大勇士”著名争议球中，正是因为外野浅区游击手普通努力可接而被判了 Infield Fly，当时引发了巨大讨论。",
+      "steps": [
+        {
+          "stepId": "step-1-backpedal",
+          "title": "① 飞球飘向外野浅草区，二垒手从容后退站稳就位",
+          "detail": "球虽越过了红土边缘，但二垒手不需要全力冲刺或飞扑，轻松退几步就在落点下方站好。"
+        },
+        {
+          "stepId": "step-2-ifr-call",
+          "title": "② 裁判抬手宣告 Infield Fly，保护跑者免遭漏接双杀",
+          "detail": "满足“普通努力可接”，主审果断举臂宣告打者出局，跑者免于被迫进垒陷阱。"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "infield" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r1", "role": "runner", "team": "offense", "at": "1B", "badge": "一垒跑者" },
+        { "id": "off-r2", "role": "runner", "team": "offense", "at": "2B", "badge": "二垒跑者" },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME", "badge": "主审", "highlight": true }
+      ],
+      "actorOverrides": {
+        "def-2B": { "badge": "二垒手 (退入草地)" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 1.65,
+        "freezeAtSec": 1.65,
+        "ballEvents": [
+          { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.55, "apex": 0.1 },
+          { "kind": "fly", "from": "HOME", "to": [2.8, 0.9, -11.4], "startSec": 0.55, "durationSec": 1.5, "apex": 3.8 }
+        ],
+        "actorMoves": [
+          { "actorId": "off-bat", "action": "swing", "startSec": 0.25, "durationSec": 0.7 },
+          { "actorId": "def-2B", "to": [2.8, 0, -11.4], "faceTo": "HOME", "startSec": 0.65, "durationSec": 1.0 }
+        ],
+        "guides": [
+          { "type": "dashed_arc", "from": "HOME", "to": [2.8, 0.9, -11.4], "apex": 3.8, "color": "#F59E0B", "showWhen": "always" },
+          { "type": "ground_ring", "at": [2.8, 0, -11.4], "color": "#2563EB", "pulse": true, "showWhen": "frozen", "label": "外野浅草地落点" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-backpedal",
+            "durationSec": 0.9,
+            "ballEvents": [
+              { "kind": "fly", "from": [1.8, 2.8, -7.4], "to": [2.8, 0.9, -11.4], "startSec": 0.0, "durationSec": 0.7, "apex": 0.5 }
+            ],
+            "actorMoves": [
+              { "actorId": "def-2B", "action": "catch", "startSec": 0.6, "durationSec": 0.3, "gloveBallAtEnd": true }
+            ]
+          },
+          {
+            "stepId": "step-2-ifr-call",
+            "durationSec": 1.35,
+            "umpireCall": { "type": "out", "label": "INFIELD FLY! 草地也算", "atSec": 0.15 },
+            "scoreboardPatch": { "outs": 1 },
+            "actorMoves": [
+              { "actorId": "off-bat", "to": "DUGOUT_OFFENSE", "startSec": 0.25, "durationSec": 1.0, "hideAtEnd": true }
+            ],
+            "highlights": { "bases": ["first", "second"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-004-reverse-force-missed-base",
+    "level": 3,
+    "tags": ["rules", "baserunning"],
+    "ruleStandard": "OBR",
+    "title": "漏踩垒申诉变“强迫第三出局”！得分还能保留吗？",
+    "situationSummary": "七局上 · 2 出局 · 一二垒有人",
+    "situation": {
+      "inning": 7,
+      "half": "TOP",
+      "awayScore": 2,
+      "homeScore": 2,
+      "balls": 1,
+      "strikes": 2,
+      "outs": 2,
+      "bases": { "first": true, "second": true, "third": false }
+    },
+    "question": {
+      "perspectiveRole": "主审裁判",
+      "prompt": "2 出局一二垒有人，打者击出深远二垒安打！二垒跑者狂奔绕过三垒时**漏踩了三垒垒包**并踏回本垒，打者也安全上到了二垒。随后守方持球踩住三垒并向裁判[[申诉|appeal]]二垒跑者漏踩三垒成功！判他成第 3 出局后，这 1 分能算吗？",
+      "options": [
+        {
+          "id": "A",
+          "text": "不算！他本身是二垒被迫跑三垒的跑者，漏踩三垒的申诉出局依然算“强迫出局”，得分取消",
+          "isCorrect": true,
+          "rebuttal": "正确！因为一二垒有人时三垒是他的强制目标垒包，没踩三垒等于没完成强制进垒，申诉成功即按强迫出局取消得分！"
+        },
+        {
+          "id": "B",
+          "text": "算！因为打者已经安全上了二垒，且本垒已经比三垒申诉早踩完了",
+          "isCorrect": false,
+          "rebuttal": "不能当普通时间出局！漏踩的是自己被迫前进的第一目标垒包（三垒），申诉出局性质等同于在该垒被封杀！"
+        },
+        {
+          "id": "C",
+          "text": "只要踏进了本垒板，所有之前的漏踩垒包就自动一笔勾销",
+          "isCorrect": false,
+          "rebuttal": "踏回本垒并不会洗白前面的漏踩垒！只要守方在下一球投出前合法申诉，照样判出局且得分作废。"
+        },
+        {
+          "id": "D",
+          "text": "因为原本 2 出局后他已经被“触杀替换”，只算二垒安打打者退回一垒",
+          "isCorrect": false,
+          "rebuttal": "漏踩三垒只取消该跑者及在他之后踏本垒的无效分数，打者之前的安打行为不影响他站在场上的规则位置（但半局直接 3 出局结束）。"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "这个冷门但绝对权威的规则叫**“强迫状态下的漏踩垒申诉（Force Appeal）”**：2 出局一二垒有人时，二垒跑者被迫去三垒。虽然他冲过了三垒甚至比防守拿球更早踩到本垒，但只要他在**自己的强制目标垒包（三垒）**漏踩且被守方[[申诉|appeal]]抓到，这第 3 个出局仍然认定为**强迫出局（Force Out）**！按铁律，强迫第 3 出局产生时，同 Play 一切得分全部作废！",
+      "keyTakeaway": "漏踩强迫垒的申诉 = 强迫第 3 出局 = 一分都不算！",
+      "pitfall": "同理：如果 2 出局一垒有人、击出满场欢呼的再见安打，一垒跑者光顾着庆祝忘记去踩二垒就被申诉，原本的得分照样全部取消！",
+      "steps": [
+        {
+          "stepId": "step-1-miss-3b",
+          "title": "① 二垒跑者切内角漏踩三垒，自以为踩本垒得 1 分",
+          "detail": "打者击出长打后，二垒跑者抄近道绕过三垒时脚完全没碰到三垒包，直接冲进本垒。"
+        },
+        {
+          "stepId": "step-2-appeal-3b",
+          "title": "② 守方拿球踩三垒向垒审申诉！判第 3 出局且得分作废",
+          "detail": "三垒手接外野回传球稳踩三垒举手申诉，三垒审指向跑者宣告 OUT! 因属强迫垒漏踩，得分取消！"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "overview" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r1", "role": "runner", "team": "offense", "at": "1B_LEAD" },
+        { "id": "off-r2", "role": "runner", "team": "offense", "at": "2B_LEAD", "badge": "二垒跑者 (漏踩三垒)", "highlight": true },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME", "badge": "主审" }
+      ],
+      "actorOverrides": {
+        "def-3B": { "badge": "三垒手 (申诉)" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 2.1,
+        "freezeAtSec": 2.1,
+        "ballEvents": [
+          { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.5, "apex": 0.1 },
+          { "kind": "liner", "from": "HOME", "to": "CF_DEEP", "startSec": 0.5, "durationSec": 1.35, "apex": 1.6 }
+        ],
+        "actorMoves": [
+          { "actorId": "off-bat", "action": "swing", "startSec": 0.2, "durationSec": 0.65 },
+          { "actorId": "off-bat", "to": "1B", "startSec": 0.65, "durationSec": 1.3, "dropBat": true },
+          { "actorId": "off-r1", "to": "2B", "startSec": 0.6, "durationSec": 1.35 },
+          { "actorId": "off-r2", "waypoints": ["2B_LEAD", [-3.3, 0, -4.5]], "startSec": 0.6, "durationSec": 1.4 },
+          { "actorId": "def-CF", "to": "CF_DEEP", "startSec": 0.7, "durationSec": 1.35, "pickupBallAtEnd": true },
+          { "actorId": "def-3B", "to": "3B_COVER", "faceTo": "CF", "startSec": 0.8, "durationSec": 1.2 }
+        ],
+        "guides": [
+          { "type": "ground_ring", "at": "3B", "color": "#E63946", "pulse": true, "showWhen": "frozen", "label": "切内角漏踩三垒！" },
+          { "type": "dashed_arrow", "from": "2B_LEAD", "to": [-3.3, 0, -4.5], "color": "#F59E0B", "showWhen": "always" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-miss-3b",
+            "durationSec": 1.05,
+            "actorMoves": [
+              { "actorId": "off-r2", "to": "HOME", "startSec": 0.0, "durationSec": 0.85 },
+              { "actorId": "off-bat", "to": "2B", "startSec": 0.0, "durationSec": 0.95 },
+              { "actorId": "off-r1", "to": "3B", "startSec": 0.0, "durationSec": 0.95 }
+            ],
+            "scoreboardPatch": { "awayScore": 3 },
+            "highlights": { "bases": ["home"] }
+          },
+          {
+            "stepId": "step-2-appeal-3b",
+            "durationSec": 1.5,
+            "camera": { "preset": "infield" },
+            "ballEvents": [
+              { "kind": "throw", "from": "CF_DEEP", "to": "3B_COVER", "startSec": 0.15, "durationSec": 0.85, "apex": 0.8 }
+            ],
+            "actorMoves": [
+              { "actorId": "def-CF", "faceTo": "3B_COVER", "action": "throw", "startSec": 0.0, "durationSec": 0.45 },
+              { "actorId": "def-3B", "action": "catch", "faceTo": "CF", "startSec": 0.95, "durationSec": 0.35, "gloveBallAtEnd": true }
+            ],
+            "guides": [
+              { "type": "dashed_arc", "from": "CF_DEEP", "to": "3B_COVER", "apex": 0.8, "color": "#10B981", "label": "踩三垒申诉成功" }
+            ],
+            "umpireCall": { "type": "out", "label": "APPEAL OUT! 得分作废", "atSec": 1.1 },
+            "scoreboardPatch": { "awayScore": 2 },
+            "highlights": { "bases": ["third"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-005-obstruction-vs-interference",
+    "level": 3,
+    "tags": ["rules"],
+    "ruleStandard": "OBR",
+    "title": "三垒手“无球”站在垒线上撞倒了正在冲本垒的跑者，谁违规？",
+    "situationSummary": "五局下 · 1 出局 · 二垒有人",
+    "situation": {
+      "inning": 5,
+      "half": "BOT",
+      "awayScore": 2,
+      "homeScore": 1,
+      "balls": 0,
+      "strikes": 0,
+      "outs": 1,
+      "bases": { "first": false, "second": true, "third": false }
+    },
+    "question": {
+      "perspectiveRole": "三垒审",
+      "prompt": "打者击出左外野安打，二垒跑者全速绕过三垒准备冲本垒。此时三垒手**既没有拿到球、也并非正在接击球**，却站着看外野传球挡在三垒往本垒的跑道上，跑者被绊倒丢掉了原本能回本垒得分的时间（最后在本垒前被触杀）。裁判该怎么判？",
+      "options": [
+        {
+          "id": "A",
+          "text": "判守方[[防守阻挡|obstruction]]！根据裁判裁量，若无阻挡他本能得分，直接判跑者安全回本垒得分",
+          "isCorrect": true,
+          "rebuttal": "正确！“无球且非正在处理击球”却挡路叫防守阻挡（Obstruction），即使跑者后来被触杀，裁判也会补偿他原本应得的垒位（本垒）！"
+        },
+        {
+          "id": "B",
+          "text": "判跑者[[进攻妨碍|interference]]！因为是跑者从后面撞上防守员的，跑者直接出局",
+          "isCorrect": false,
+          "rebuttal": "只要防守员没有持球也不在接击球，垒线优先权就归跑者！反过来是守方阻碍了跑者。"
+        },
+        {
+          "id": "C",
+          "text": "比赛正常进行，既然最后在本垒被捕手触杀了就维持 OUT 原判",
+          "isCorrect": false,
+          "rebuttal": "不能维持原判！OBR 对阻挡的处理明确要求：裁判必须消除阻挡带来的劣势，补偿跑者应达垒位。"
+        },
+        {
+          "id": "D",
+          "text": "永远固定只赔给跑者回到三垒，绝不能判回本垒得分",
+          "isCorrect": false,
+          "rebuttal": "Type 2 阻挡并不固定只保一垒或回三垒，而是“裁判认为如果没被挡住跑者本来能到哪，就给到哪”。"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "球场上路权规则非常清晰：**没有球（且非正在处理击出之球）的野手，必须让出跑垒通道**。如果守方无球挡住或绊倒跑者，构成[[防守阻挡（Obstruction）|obstruction]]！特别注意：当跑者正被传球追杀时发生阻挡（Type 1）是立刻死球至少加送一垒；如果像本题跑者正在绕垒冲刺、尚未处于夹杀中发生阻挡（Type 2），裁判先举手喊出“Obstruction”让比赛继续，等 Play 结束如果判定“若不被绊倒本该安全得分”，直接判 Safe 得分有效！",
+      "keyTakeaway": "无球挡道 = 防守阻挡（Obstruction），补偿应得垒位！",
+      "pitfall": "很多观众看见两人撞在一起就默认“撞到守备员肯定跑者妨碍”，其实谁手里有球（或正在扑接打击球）才是决定路权的分水岭！",
+      "steps": [
+        {
+          "stepId": "step-1-collision",
+          "title": "① 无球三垒手挡在三本之间，撞绊全速绕垒的跑者",
+          "detail": "左外野手刚捡起球，三垒手既无球又不在接球路径上，却站在跑垒线上与跑者发生碰撞。"
+        },
+        {
+          "stepId": "step-2-award-home",
+          "title": "② 裁判判罚防守阻挡，补偿跑者安全得分（SAFE!）",
+          "detail": "虽然跑者起身再跑在本垒前被捕手触杀，但裁判认定未被阻挡本可轻松回垒，改判本垒得分有效！"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "left_field" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r2", "role": "runner", "team": "offense", "at": "2B_LEAD", "badge": "二垒跑者" },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME", "badge": "主审", "highlight": true }
+      ],
+      "actorOverrides": {
+        "def-3B": { "badge": "无球三垒手 (挡道)", "highlight": true },
+        "def-LF": { "badge": "左外野手" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 2.0,
+        "freezeAtSec": 2.0,
+        "ballEvents": [
+          { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.5, "apex": 0.1 },
+          { "kind": "liner", "from": "HOME", "to": "LF_DEEP", "startSec": 0.5, "durationSec": 1.4, "apex": 1.2 }
+        ],
+        "actorMoves": [
+          { "actorId": "off-bat", "action": "swing", "startSec": 0.2, "durationSec": 0.65 },
+          { "actorId": "off-bat", "to": "1B", "startSec": 0.65, "durationSec": 1.25, "dropBat": true },
+          { "actorId": "def-LF", "to": "LF_DEEP", "faceTo": "HOME", "startSec": 0.65, "durationSec": 1.3, "pickupBallAtEnd": true },
+          { "actorId": "def-3B", "to": [-3.6, 0, -3.6], "faceTo": "LF_DEEP", "startSec": 0.6, "durationSec": 0.9 },
+          { "actorId": "off-r2", "waypoints": ["2B_LEAD", "3B", [-3.8, 0, -3.8]], "startSec": 0.6, "durationSec": 1.35 }
+        ],
+        "guides": [
+          { "type": "ground_ring", "at": [-3.6, 0, -3.6], "color": "#E63946", "pulse": true, "showWhen": "frozen", "label": "无球挡在垒线上！" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-collision",
+            "durationSec": 1.1,
+            "actorMoves": [
+              { "actorId": "off-r2", "to": [-2.2, 0, -2.2], "startSec": 0.0, "durationSec": 1.0, "cadence": 0.95 },
+              { "actorId": "def-C", "to": "HOME_COVER", "faceTo": "LF_DEEP", "startSec": 0.1, "durationSec": 0.8 }
+            ],
+            "ballEvents": [
+              { "kind": "throw", "from": "LF_DEEP", "to": "HOME_COVER", "startSec": 0.25, "durationSec": 0.95, "apex": 0.7 }
+            ],
+            "guides": [
+              { "type": "ground_ring", "at": [-3.6, 0, -3.6], "color": "#F59E0B", "label": "Obstruction! 阻挡" }
+            ]
+          },
+          {
+            "stepId": "step-2-award-home",
+            "durationSec": 1.45,
+            "camera": { "preset": "infield" },
+            "actorMoves": [
+              { "actorId": "off-r2", "to": "HOME", "startSec": 0.0, "durationSec": 0.85 },
+              { "actorId": "def-C", "action": "tag", "faceTo": "3B", "startSec": 0.2, "durationSec": 0.45, "gloveBallAtEnd": true }
+            ],
+            "umpireCall": { "type": "safe", "label": "OBS! 判安全得分", "atSec": 0.8 },
+            "scoreboardPatch": { "homeScore": 2, "bases": { "first": true, "second": false, "third": false } },
+            "highlights": { "bases": ["home"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-006-up-two-ninth-give-up-run",
+    "level": 3,
+    "tags": ["strategy", "defense"],
+    "ruleStandard": "OBR",
+    "title": "九局下领先 2 分，0 出局二三垒有人：为什么内野反而往后退，甘愿放掉三垒那 1 分？",
+    "situationSummary": "九局下 · 领先 2 分 (4:2) · 0 出局 · 二三垒有人",
+    "situation": {
+      "inning": 9,
+      "half": "BOT",
+      "awayScore": 4,
+      "homeScore": 2,
+      "balls": 1,
+      "strikes": 0,
+      "outs": 0,
+      "bases": { "first": false, "second": true, "third": true }
+    },
+    "question": {
+      "perspectiveRole": "二垒手 2B",
+      "prompt": "九局下半你们以 4:2 领先 2 分，对手 0 出局攻占二三垒。这回教练却没叫趋前，反而让内野全体站回正常靠后站位，并叮嘱「只要不是短打球，接了就抓一垒，不管三垒跑者」。为什么要主动放 1 分？",
+      "options": [
+        {
+          "id": "A",
+          "text": "用 1 分换 1 个宝贵出局数！因为领先 2 分，即使丢 1 分还领先 1 分，最怕趋前漏球直接变丢 2 分扳平",
+          "isCorrect": true,
+          "rebuttal": "正确！在“领先 2 分”的局势下，三垒跑者不重要、二垒跑者才是扳平分！退守确保抓到出局数并把扳平分留在垒上才是赢球正道。"
+        },
+        {
+          "id": "B",
+          "text": "内野手站累了，退到草皮边能站得更舒服一些",
+          "isCorrect": false,
+          "rebuttal": "这是棒球最高级的比分数学题：领先 2 分时，三垒那个人不算扳平分，出局数比他值钱得多！"
+        },
+        {
+          "id": "C",
+          "text": "为了方便接到球后传三垒做双杀",
+          "isCorrect": false,
+          "rebuttal": "二三垒有人一垒空着，根本没有任何封杀可做双杀；退守就是为了稳拿打者这 1 个出局数。"
+        },
+        {
+          "id": "D",
+          "text": "其实教练搞错了，九局下任何时候都不该放分",
+          "isCorrect": false,
+          "rebuttal": "盲目趋前守备会让滚地球穿出内野变成 2 分安打直接扳平！职业队在领先 ≥2 分时几乎一律选择“Give up the run（放分换出局）”。"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "这就是入门和高手看待棒球的本质差距——**比分决定哪名跑者才值钱**！\n当 4:2 领先 2 分进入九局下，**三垒跑者就算跑回来你也依然 4:3 领先**，真正要命的是站在二垒的那名“扳平分”！如果贪心内野趋前抓三垒跑者，一旦强滚地球从缩短的防线穿出安打，二三垒两人全部回来直接 4:4 扳平！所以果断退回正常站位，把每颗常规滚地球稳稳送去一垒换出局数（1 出局三垒有人领先 1 分），胜率瞬间大涨。",
+      "keyTakeaway": "领先两分放三垒，出局数比那一分金贵得多！",
+      "pitfall": "和第 2 档 `l2-005` 的九局下平分做对比：平分时三垒是致命再见分必须趋前；领先 2 分时三垒无关生死，退守换出局才是王道！",
+      "steps": [
+        {
+          "stepId": "step-1-play-back",
+          "title": "① 内野正常靠后站位，放开最大防守覆盖网",
+          "detail": "内野手不压前，稳稳守住原本会穿越内野的边角滚地球，优先保证把打者变成第 1 出局。"
+        },
+        {
+          "stepId": "step-2-trade-run-for-out",
+          "title": "② 接球稳传一垒抓打者，放三垒得分·依然 4:3 领先且握 1 出局！",
+          "detail": "二垒手接到球看都不看本垒稳传一垒，虽让主队追回 1 分，但关键的扳平分仍卡在三垒、离胜利只差 2 个出局！"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "infield" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r2", "role": "runner", "team": "offense", "at": "2B_LEAD", "badge": "扳平分 (二垒)" },
+        { "id": "off-r3", "role": "runner", "team": "offense", "at": "3B_LEAD", "badge": "无关胜负分" },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME" }
+      ],
+      "actorOverrides": {
+        "def-2B": { "badge": "你 (二垒·靠后)", "highlight": true },
+        "def-1B": { "badge": "一垒手" }
+      },
+      "promptPhase": {
+        "mode": "static_diagram",
+        "durationSec": 0,
+        "freezeAtSec": 0,
+        "guides": [
+          { "type": "ground_ring", "at": "2B_POS", "color": "#10B981", "pulse": true, "showWhen": "always", "label": "退守标准深位" },
+          { "type": "dashed_arrow", "from": "2B_POS", "to": "1B", "color": "#10B981", "showWhen": "always", "label": "接球稳抓一垒" },
+          { "type": "ground_ring", "at": "2B_LEAD", "color": "#E63946", "showWhen": "always", "label": "盯死扳平分" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-play-back",
+            "durationSec": 1.5,
+            "ballEvents": [
+              { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.5, "apex": 0.08 },
+              { "kind": "grounder", "from": "HOME", "to": [1.8, 0.08, -8.5], "startSec": 0.5, "durationSec": 0.95, "bounces": 2, "apex": 0.35 }
+            ],
+            "actorMoves": [
+              { "actorId": "off-bat", "action": "swing", "startSec": 0.2, "durationSec": 0.65 },
+              { "actorId": "off-bat", "to": { "anchor": "1B", "offset": [-2.2, 0, 2.2] }, "startSec": 0.65, "durationSec": 0.85, "dropBat": true },
+              { "actorId": "def-2B", "to": [1.8, 0, -8.5], "faceTo": "HOME", "startSec": 0.55, "durationSec": 0.9, "pickupBallAtEnd": true },
+              { "actorId": "def-1B", "to": "1B_COVER", "faceTo": "2B_POS", "startSec": 0.6, "durationSec": 0.8 },
+              { "actorId": "off-r3", "to": { "anchor": "HOME", "offset": [-1.8, 0, -1.8] }, "startSec": 0.6, "durationSec": 0.9 },
+              { "actorId": "off-r2", "to": "3B", "startSec": 0.6, "durationSec": 0.9 }
+            ]
+          },
+          {
+            "stepId": "step-2-trade-run-for-out",
+            "durationSec": 1.4,
+            "ballEvents": [
+              { "kind": "throw", "from": [1.8, 0.7, -8.5], "to": "1B_COVER", "startSec": 0.2, "durationSec": 0.65, "apex": 0.35 }
+            ],
+            "actorMoves": [
+              { "actorId": "def-2B", "faceTo": "1B_COVER", "action": "throw", "startSec": 0.0, "durationSec": 0.45 },
+              { "actorId": "def-1B", "action": "catch", "faceTo": "2B_POS", "startSec": 0.8, "durationSec": 0.35, "gloveBallAtEnd": true },
+              { "actorId": "off-bat", "to": "1B", "startSec": 0.0, "durationSec": 1.05 },
+              { "actorId": "off-r3", "to": "HOME", "startSec": 0.0, "durationSec": 0.85 }
+            ],
+            "umpireCall": { "type": "out", "label": "OUT! 4:3 仍领先", "atSec": 0.95 },
+            "scoreboardPatch": { "outs": 1, "homeScore": 3, "bases": { "first": false, "second": false, "third": true } },
+            "highlights": { "bases": ["first"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-007-batted-ball-past-infielder",
+    "level": 3,
+    "tags": ["rules"],
+    "ruleStandard": "OBR",
+    "title": "界内球击中跑者必出局？如果球“已经穿过了内野手”且后面没人能接呢？",
+    "situationSummary": "四局上 · 1 出局 · 二垒有人",
+    "situation": {
+      "inning": 4,
+      "half": "TOP",
+      "awayScore": 0,
+      "homeScore": 0,
+      "balls": 2,
+      "strikes": 1,
+      "outs": 1,
+      "bases": { "first": false, "second": true, "third": false }
+    },
+    "question": {
+      "perspectiveRole": "二垒审 / 规则判断",
+      "prompt": "1 出局二垒有人，打者击出贴地强袭球，**贴着手套穿过了向前移动的游击手**（且后方再无其他内野手有机会处理），结果打在正躲闪不及的二垒跑者脚踝上弹开。此时跑者出局吗？",
+      "options": [
+        {
+          "id": "A",
+          "text": "不出局！球已穿过内野手且后方无其他内野手可接时，击中跑者属于“穿透豁免”，继续比赛！",
+          "isCorrect": true,
+          "rebuttal": "正确！很多球迷背死“球碰跑者必死”，但 OBR 明确豁免：球已越过一名内野手（不含投手）且后面没有其他内野手有机会处理时，碰跑者完全合法且保持活球！"
+        },
+        {
+          "id": "B",
+          "text": "只要界内击球碰到了没踩垒的跑者，无论穿过多少人一律判跑者出局并成死球",
+          "isCorrect": false,
+          "rebuttal": "如果穿过整个内野防线才意外弹中跑者，防守方的内野处理机会根本没被破坏，规则不会惩罚跑者！"
+        },
+        {
+          "id": "C",
+          "text": "改为判游击手漏接失误，但是立刻停止成死球，打者上一垒",
+          "isCorrect": false,
+          "rebuttal": "穿透豁免触发时是正常活球！打者跑一垒、跑者也可以正常跑，不会叫死球。"
+        },
+        {
+          "id": "D",
+          "text": "只要球刚飞过投手丘就算已经穿过内野手，后面的三游手不用考虑",
+          "isCorrect": false,
+          "rebuttal": "极重要细节！“穿过投手”不算豁免条件，如果后面游击手/二垒手本来能接住却被跑者挡住，依然要判跑者出局！"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "大家都听过“跑者被击出的界内球打到会判[[妨碍|interference]]出局”，但规则其实给出了精确边界（OBR 5.06(c)(6) / 6.01(a)(11)）：如果球**已经接触或越过（Passed）除投手以外的一名内野手**，且**在裁判判断中后面已没有其他内野手还有处理机会**，这时球再碰触跑者**不出局、且保持活球继续比赛**！\n注意两个坑：①仅仅穿过“投手”不算豁免；②即使穿过投手，后面二垒/游击手仍有机会接球却先碰到跑者，跑者照样出局！",
+      "keyTakeaway": "穿过（非投手）内野手 + 后面没人能接 = 碰跑者不出局，继续玩！",
+      "pitfall": "若球只是经过投手身边碰到了跑者，而游击手就在旁边本来稳稳能接到——这就不触发豁免，直接判跑者出局成死球。",
+      "steps": [
+        {
+          "stepId": "step-1-pass-ss",
+          "title": "① 强袭球穿过游击手（非投手），后方只剩外野手",
+          "detail": "游击手扑救没碰到，球贴地穿过内野防线，后方已无其他内野手有处理机会。"
+        },
+        {
+          "stepId": "step-2-live-play",
+          "title": "② 球擦中跑者后弹入外野草皮，裁判判 Safe 活球继续！",
+          "detail": "裁判大喊确认“Passed Infielder”，宣布继续比赛，跑者顺势冲向三垒，打者稳上一垒！"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "infield" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r2", "role": "runner", "team": "offense", "at": "2B_LEAD", "badge": "二垒跑者", "highlight": true },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME", "badge": "主审" }
+      ],
+      "actorOverrides": {
+        "def-SS": { "badge": "游击手 (被穿过)" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 1.75,
+        "freezeAtSec": 1.75,
+        "ballEvents": [
+          { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.5, "apex": 0.08 },
+          { "kind": "grounder", "from": "HOME", "to": [-1.2, 0.08, -8.3], "startSec": 0.5, "durationSec": 1.2, "bounces": 1, "apex": 0.15 }
+        ],
+        "actorMoves": [
+          { "actorId": "off-bat", "action": "swing", "startSec": 0.2, "durationSec": 0.65 },
+          { "actorId": "off-bat", "to": { "anchor": "1B", "offset": [-2.2, 0, 2.2] }, "startSec": 0.65, "durationSec": 1.1, "dropBat": true },
+          { "actorId": "def-SS", "to": [-2.9, 0, -8.6], "faceTo": "HOME", "startSec": 0.6, "durationSec": 0.9 }
+        ],
+        "guides": [
+          { "type": "dashed_arc", "from": "HOME", "to": [-1.2, 0.08, -8.3], "apex": 0.15, "color": "#F59E0B", "showWhen": "always", "label": "已穿游击手身后" },
+          { "type": "ground_ring", "at": "2B_LEAD", "color": "#10B981", "pulse": true, "showWhen": "frozen", "label": "意外擦中腿" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-pass-ss",
+            "durationSec": 1.1,
+            "ballEvents": [
+              { "kind": "grounder", "from": [-1.2, 0.08, -8.3], "to": [-2.2, 0.08, -11.5], "startSec": 0.0, "durationSec": 0.9, "bounces": 1, "apex": 0.2 }
+            ],
+            "actorMoves": [
+              { "actorId": "def-CF", "to": [-2.2, 0, -11.8], "startSec": 0.1, "durationSec": 0.95, "pickupBallAtEnd": true },
+              { "actorId": "off-r2", "to": "3B", "startSec": 0.2, "durationSec": 0.9 },
+              { "actorId": "off-bat", "to": "1B", "startSec": 0.0, "durationSec": 0.95 }
+            ]
+          },
+          {
+            "stepId": "step-2-live-play",
+            "durationSec": 1.15,
+            "umpireCall": { "type": "safe", "label": "LIVE BALL! 豁免安全", "atSec": 0.15 },
+            "scoreboardPatch": { "bases": { "first": true, "second": false, "third": true } },
+            "highlights": { "bases": ["first", "third"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-008-throw-out-of-play-time-of-throw",
+    "level": 3,
+    "tags": ["rules"],
+    "ruleStandard": "OBR",
+    "title": "暴传飞进休息区（死球）奖励进 2 个垒：这 2 个垒从哪一刻的位置算起？",
+    "situationSummary": "三局下 · 1 出局 · 一垒有人",
+    "situation": {
+      "inning": 3,
+      "half": "BOT",
+      "awayScore": 0,
+      "homeScore": 0,
+      "balls": 0,
+      "strikes": 0,
+      "outs": 1,
+      "bases": { "first": true, "second": false, "third": false }
+    },
+    "question": {
+      "perspectiveRole": "裁判组",
+      "prompt": "1 出局一垒有人，打者击出游击方向滚地球，游击手捡起后传向一垒却暴传飞进一垒后方休息区（[[死球|dead-ball]]）。规则给全部跑者推进 2 个垒包——已知“游击手传球出手瞬间”原一垒跑者还没踏过二垒，但在“球飞出栏杆那一瞬”他已经踩过二垒奔向三垒了！原一垒跑者应该获得哪个垒？",
+      "options": [
+        {
+          "id": "A",
+          "text": "三垒！外野/内野手（非投手板上）暴传出界，按“传球出手瞬间”各跑者已占有或最后踏过的垒 +2",
+          "isCorrect": true,
+          "rebuttal": "正确！野手暴传看“球脱手那一秒（Time of Throw）”：出手时跑者刚踏一垒过半未踩二垒，1+2=三垒（不是本垒）！"
+        },
+        {
+          "id": "B",
+          "text": "本垒直接得分！因为球飞出界外进休息区时跑者已经踏过二垒了，2+2=本垒",
+          "isCorrect": false,
+          "rebuttal": "常见错觉！球在空中飞 1 秒时跑者还在跑，裁判不是按球进看台时算，而是回溯到野手“出手那一帧”跑者的位置！"
+        },
+        {
+          "id": "C",
+          "text": "全部从打者击球之前算（Time of Pitch），所以他只能从一垒加 2 到三垒——咦，那打者呢？",
+          "isCorrect": false,
+          "rebuttal": "注意区别！如果是“内野手第一拍直接暴传”，极易把两条混在一起：内野手对击球第一次防守就暴传出界，OBR 其实按投球时位置（Time of Pitch）给 2 垒，若为后续二次传球才按出手时（Time of Throw）；本题无论是按投球前（一垒）还是出手时（未踏二垒仍为一垒）+2 都是三垒，核心正是区分“绝不按球出界飞出场地那一秒算”！"
+        },
+        {
+          "id": "D",
+          "text": "只推进 1 个垒包到二垒，因为还没跑到二垒不算完整进垒",
+          "isCorrect": false,
+          "rebuttal": "野手暴传进死球区永远是加给 2 个安全垒包，不是 1 个。"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "当球被野手暴传飞进休息区/观众席成[[死球|dead-ball]]时，规则奖励所有跑者前进 **2 个垒**。极关键的时间基准：\n- **不能按球真正飞进看台/休息区的时刻算！**\n- 正常情况以**野手传球脱手瞬间（Time of Throw）**跑者最后合法占有的垒包为基准 +2 垒（若为内野手接击球后首次传球就暴传出界，OBR 记为从投球瞬间 Time of Pitch +2）。在本例中，跑者尚未踩到二垒时球已脱手，因此只能从一垒 +2 给到**三垒**（打者从本垒 +2 给到**二垒**），不能白捡本垒得分！",
+      "keyTakeaway": "暴传出界给两垒，绝不看球飞进看台那一秒，只看传球出手时（或首传看投球时）！",
+      "pitfall": "看转播常看到三垒指导员疯狂挥手让跑者冲本垒以为能蹭到，结果主审走出来手势一比，又把跑者喊回三垒——正是因为裁判抓准了出手瞬间跑者还没踏到二垒！",
+      "steps": [
+        {
+          "stepId": "step-1-throw-release",
+          "title": "① 锁定“出手瞬间”基准：一垒跑者还未踏上二垒",
+          "detail": "游击手传一垒球脱手那一刻，原一垒跑者正跑在一二垒之间，最后占有的垒包是“一垒”。"
+        },
+        {
+          "stepId": "step-2-dead-ball-award",
+          "title": "② 球虽飞进休息区成死球，但跑者只推进到三垒（1+2=3）",
+          "detail": "即使飞行过程中跑者踏过二垒，主审仍回溯至基准点一垒 +2 判给三垒，打者给二垒，形成二三垒有人。"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "infield" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r1", "role": "runner", "team": "offense", "at": "1B_LEAD", "badge": "一垒跑者", "highlight": true },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME", "badge": "主审" }
+      ],
+      "actorOverrides": {
+        "def-SS": { "badge": "游击手 (暴传)" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 1.8,
+        "freezeAtSec": 1.8,
+        "ballEvents": [
+          { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.5, "apex": 0.1 },
+          { "kind": "grounder", "from": "HOME", "to": "SS", "startSec": 0.5, "durationSec": 1.25, "bounces": 2, "apex": 0.3 }
+        ],
+        "actorMoves": [
+          { "actorId": "off-bat", "action": "swing", "startSec": 0.2, "durationSec": 0.65 },
+          { "actorId": "off-bat", "to": { "anchor": "1B", "offset": [-2.3, 0, 2.3] }, "startSec": 0.65, "durationSec": 1.15, "dropBat": true },
+          { "actorId": "off-r1", "to": { "anchor": "2B", "offset": [1.8, 0, 1.8] }, "startSec": 0.6, "durationSec": 1.2 },
+          { "actorId": "def-SS", "to": "SS", "faceTo": "HOME", "startSec": 0.55, "durationSec": 1.2, "pickupBallAtEnd": true },
+          { "actorId": "def-1B", "to": "1B_COVER", "faceTo": "SS", "startSec": 0.65, "durationSec": 1.05 }
+        ],
+        "guides": [
+          { "type": "ground_ring", "at": { "anchor": "2B", "offset": [1.8, 0, 1.8] }, "color": "#F59E0B", "pulse": true, "showWhen": "frozen", "label": "未到二垒！" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-throw-release",
+            "durationSec": 1.15,
+            "ballEvents": [
+              { "kind": "throw", "from": "SS", "to": [6.5, 0.8, -3.0], "startSec": 0.15, "durationSec": 0.9, "apex": 0.7 }
+            ],
+            "actorMoves": [
+              { "actorId": "def-SS", "faceTo": "1B", "action": "throw", "startSec": 0.0, "durationSec": 0.45 },
+              { "actorId": "off-r1", "to": { "anchor": "3B", "offset": [2.8, 0, -2.8] }, "startSec": 0.0, "durationSec": 1.1 },
+              { "actorId": "off-bat", "to": "1B", "startSec": 0.0, "durationSec": 1.0 }
+            ],
+            "guides": [
+              { "type": "dashed_arc", "from": "SS", "to": [6.5, 0.8, -3.0], "apex": 0.7, "color": "#E63946", "label": "暴传飞进休息区" }
+            ]
+          },
+          {
+            "stepId": "step-2-dead-ball-award",
+            "durationSec": 1.35,
+            "actorMoves": [
+              { "actorId": "off-r1", "to": "3B", "startSec": 0.15, "durationSec": 0.6 },
+              { "actorId": "off-bat", "to": "2B", "startSec": 0.15, "durationSec": 0.95 }
+            ],
+            "umpireCall": { "type": "dead", "label": "DEAD BALL! 给二三垒", "atSec": 0.15 },
+            "scoreboardPatch": { "bases": { "first": false, "second": true, "third": true } },
+            "highlights": { "bases": ["second", "third"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-009-delayed-steal-short-cutoff",
+    "level": 3,
+    "tags": ["defense", "strategy"],
+    "ruleStandard": "OBR",
+    "title": "面对一三垒“延迟双盗”：游击手接捕手短传的站位与核心决策？",
+    "situationSummary": "八局下 · 1 出局 · 一三垒有人",
+    "situation": {
+      "inning": 8,
+      "half": "BOT",
+      "awayScore": 3,
+      "homeScore": 2,
+      "balls": 1,
+      "strikes": 2,
+      "outs": 1,
+      "bases": { "first": true, "second": false, "third": true }
+    },
+    "question": {
+      "perspectiveRole": "游击手 SS",
+      "prompt": "1 出局一三垒有人仅领先 1 分，对方发动[[延迟双盗|double-steal]]（捕手接球回传投手那刻一垒跑者故意起跑）。按战术配合，你作为游击手在二垒中线迎向捕手传球，此时三垒跑者果然也启动冲本垒了！你接球瞬间该如何反应？",
+      "options": [
+        {
+          "id": "A",
+          "text": "立刻踏前两步在中线提前把球截住（Cut），转身直传本垒触杀抢分的三垒跑者！",
+          "isCorrect": true,
+          "rebuttal": "正确！这叫中线切截战术（Short Cut）：二垒手守在二垒包后面吓唬一垒跑者，游击手则埋伏在投手丘后几步，一旦三垒跑者动了立刻截下回传本垒！"
+        },
+        {
+          "id": "B",
+          "text": "必须站在二垒垒包上等球落地后触杀一垒跑者，本垒交给捕手自己想办法",
+          "isCorrect": false,
+          "rebuttal": "站在二垒包再回传本垒距离翻倍，三垒跑者早就踏本垒扳平了！中线提前拦截才能把传回本垒的耗时压缩到一半。"
+        },
+        {
+          "id": "C",
+          "text": "立刻让开传球线让球直接飞进中外野",
+          "isCorrect": false,
+          "rebuttal": "让球穿过二垒飞进外野是致命失误，三垒稳得分且一垒跑者直上三垒。"
+        },
+        {
+          "id": "D",
+          "text": "自己拿球跑去一垒追着打者跑",
+          "isCorrect": false,
+          "rebuttal": "打者还没打进场内仍在击球区呢，最致命的得分点在三垒冲本垒这条线上。"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "高水平球队防一三垒双盗的王牌战术叫**中线切截（Short Cut / Cutoff Play）**：二垒手覆盖二垒，游击手则悄悄往投手丘方向前移到“Pitcher 后方约 3–4 米处”。捕手假装传向二垒、实则把低平快球直接扔向游击手！\n- 若三垒跑者没动：游击手直接让球流向二垒包的二垒手抓盗垒；\n- 若三垒跑者一启动偷本垒：游击手立刻**迎前一步把球截下（Cut）**，距离本垒只有一半路程，闪电传回本垒轻松触杀抢分跑者！",
+      "keyTakeaway": "游击前移中线埋伏：三垒不动放过去抓二垒，三垒一动截下回传本垒！",
+      "pitfall": "如果不安排中线切截而让球真飞到底二垒包，哪怕一垒跑者出局，比分已经被对手扳平。",
+      "steps": [
+        {
+          "stepId": "step-1-short-cut",
+          "title": "① 捕手传出诱饵直球，游击手中线迎前拦截！",
+          "detail": "看到三垒跑者果然在球出手时起跑冲本垒，埋伏在二垒前方草皮边的游击手直接跳起截下球。"
+        },
+        {
+          "stepId": "step-2-nail-home",
+          "title": "② 距离本垒仅剩半程，闪电回传稳稳触杀抢分跑者！",
+          "detail": "游击手几乎不用助跑直接转身直塞本垒，捕手从容接球将三垒跑者阻杀在家门前！"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "infield" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r1", "role": "runner", "team": "offense", "at": "1B_LEAD", "badge": "一垒跑者" },
+        { "id": "off-r3", "role": "runner", "team": "offense", "at": "3B_FOUL_LEAD", "badge": "三垒跑者" },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME" }
+      ],
+      "actorOverrides": {
+        "def-SS": { "badge": "你 (游击·切截位)", "highlight": true },
+        "def-C": { "badge": "捕手" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 1.45,
+        "freezeAtSec": 1.45,
+        "ballEvents": [
+          { "kind": "pitch", "from": "MOUND", "to": "HOME", "startSec": 0.0, "durationSec": 0.55, "apex": 0.08 },
+          { "kind": "throw", "from": "HOME_COVER", "to": [0, 0.8, -6.9], "startSec": 0.85, "durationSec": 0.55, "apex": 0.25 }
+        ],
+        "actorMoves": [
+          { "actorId": "def-P", "action": "throw", "startSec": 0.0, "durationSec": 0.55 },
+          { "actorId": "def-C", "to": "HOME_COVER", "action": "throw", "faceTo": "2B", "startSec": 0.55, "durationSec": 0.6 },
+          { "actorId": "def-SS", "to": [0, 0, -6.9], "faceTo": "HOME", "startSec": 0.4, "durationSec": 0.9 },
+          { "actorId": "def-2B", "to": "2B_COVER", "faceTo": "HOME", "startSec": 0.4, "durationSec": 0.9 },
+          { "actorId": "off-r1", "to": { "anchor": "2B", "offset": [1.8, 0, 1.8] }, "startSec": 0.55, "durationSec": 0.9 },
+          { "actorId": "off-r3", "to": { "anchor": "HOME", "offset": [-2.3, 0, -2.3] }, "startSec": 0.8, "durationSec": 0.65 }
+        ],
+        "guides": [
+          { "type": "ground_ring", "at": [0, 0, -6.9], "color": "#10B981", "pulse": true, "showWhen": "frozen", "label": "中线提前截球点！" },
+          { "type": "dashed_arrow", "from": { "anchor": "HOME", "offset": [-2.3, 0, -2.3] }, "to": "HOME", "color": "#E63946", "showWhen": "frozen", "label": "三垒起跑了！" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-short-cut",
+            "durationSec": 0.8,
+            "actorMoves": [
+              { "actorId": "def-SS", "action": "catch", "faceTo": "HOME", "startSec": 0.0, "durationSec": 0.35, "gloveBallAtEnd": true },
+              { "actorId": "off-r3", "to": { "anchor": "HOME", "offset": [-1.2, 0, -1.2] }, "startSec": 0.0, "durationSec": 0.8 },
+              { "actorId": "off-r1", "to": "2B", "startSec": 0.0, "durationSec": 0.8 }
+            ],
+            "highlights": { "bases": ["mound"] }
+          },
+          {
+            "stepId": "step-2-nail-home",
+            "durationSec": 1.35,
+            "ballEvents": [
+              { "kind": "throw", "from": [0, 0.8, -6.9], "to": "HOME_COVER", "startSec": 0.2, "durationSec": 0.55, "apex": 0.25 }
+            ],
+            "actorMoves": [
+              { "actorId": "def-SS", "faceTo": "HOME_COVER", "action": "throw", "startSec": 0.0, "durationSec": 0.45 },
+              { "actorId": "off-r3", "to": { "anchor": "HOME", "offset": [-0.45, 0, -0.45] }, "startSec": 0.0, "durationSec": 0.85 },
+              { "actorId": "def-C", "action": "tag", "faceTo": "3B", "startSec": 0.72, "durationSec": 0.45, "gloveBallAtEnd": true }
+            ],
+            "guides": [
+              { "type": "dashed_arc", "from": [0, 0.8, -6.9], "to": "HOME_COVER", "apex": 0.25, "color": "#10B981", "label": "半程直塞本垒触杀" }
+            ],
+            "umpireCall": { "type": "out", "label": "OUT! 本垒触杀", "atSec": 0.9 },
+            "scoreboardPatch": { "outs": 2, "bases": { "first": false, "second": true, "third": false } },
+            "highlights": { "bases": ["home"] }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "l3-010-home-plate-blocking-rule",
+    "level": 3,
+    "tags": ["rules", "defense"],
+    "ruleStandard": "OBR",
+    "title": "本垒冲撞新规：捕手手里还没球，能提前跪死封住本垒板路线吗？",
+    "situationSummary": "九局下 · 1 出局 · 二垒有人",
+    "situation": {
+      "inning": 9,
+      "half": "BOT",
+      "awayScore": 3,
+      "homeScore": 2,
+      "balls": 2,
+      "strikes": 2,
+      "outs": 1,
+      "bases": { "first": false, "second": true, "third": false }
+    },
+    "question": {
+      "perspectiveRole": "本垒主审",
+      "prompt": "中外野安打回传本垒。球还在半空中飞向本垒、传球轨迹也并没逼迫捕手挪位置，但捕手为了拖延滑垒时间，在**尚未持球**时提前一脚跨死、用护具完全封堵住了跑者进本垒的滑垒路线，导致二垒跑者滑垒撞上护具后先被随后接到的球触杀。主审（或回放挑战）应该怎么判？",
+      "options": [
+        {
+          "id": "A",
+          "text": "违反本垒碰撞规则（[[无球封堵本垒|blocking-the-plate]]）！应改判跑者 SAFE 得分有效",
+          "isCorrect": true,
+          "rebuttal": "正确！在现行 OBR 本垒冲撞规则下，捕手“无球状态下”必须给跑者留出一条可滑向本垒板的合法路线，提前封死违规即改判 Safe！"
+        },
+        {
+          "id": "B",
+          "text": "捕手本垒前天生拥有绝对堵路权，只要最后摸到跑者就判出局",
+          "isCorrect": false,
+          "rebuttal": "那是十几年前的老规矩了！现代 OBR 为防止重伤，严厉禁止无球捕手提前横堵滑垒路线。"
+        },
+        {
+          "id": "C",
+          "text": "判跑者恶意冲撞捕手，跑者直接被罚出局并驱逐出场",
+          "isCorrect": false,
+          "rebuttal": "跑者只是沿着正常本垒线尝试滑垒、并没有故意改变路径去撞击捕手，责任在于无球封堵的捕手。"
+        },
+        {
+          "id": "D",
+          "text": "不管谁违例，一旦产生碰撞就判死球让跑者退回三垒",
+          "isCorrect": false,
+          "rebuttal": "捕手无球封堵导致本垒被抓出局时，惩罚就是直接判定原本被封堵的跑者 Safe 得分。"
+        }
+      ]
+    },
+    "explanation": {
+      "summary": "为了保护球员避免惨烈撞击，OBR 6.01(i) 制定了著名的**本垒冲撞规则**：\n1. **进攻方**不准偏离直线故意暴力冲撞捕手；\n2. **捕手**在**尚未持球**时，除非是“为了接那颗刚好飞向跑道一侧的歪传球而不得不移动”，否则**绝不能提前站死或跪死完全封住跑者滑垒路线**（俗称[[本垒无球封堵|blocking-the-plate]]）。\n因此，现在专业捕手接外野回传球时都会先站在垒线内侧给跑者留出一条白边，**接稳球之后**才瞬间收腿扫手套完成合法触杀！",
+      "keyTakeaway": "无球留通道，持球再关门！提前无球封堵直接判 SAFE！",
+      "pitfall": "但有个常见例外别搞混：如果外野手传球本来就偏到跑道上，捕手“顺着接来球路线被迫移过去接球”，那就不算违规封堵。",
+      "steps": [
+        {
+          "stepId": "step-1-illegal-block",
+          "title": "① 球还在空中，捕手却无球提前跨死本垒前路线",
+          "detail": "回传球在正常内侧即可接到，但捕手提前向左踏死本垒滑垒通道，彻底堵死跑者空间。"
+        },
+        {
+          "stepId": "step-2-safe-call",
+          "title": "② 触杀后主审改判（或经回放）：无球阻挡违例，判 SAFE 得分！",
+          "detail": "主审指向捕手示意阻挡违例并张开双臂判 SAFE！主队追平比分（3:3）！"
+        }
+      ]
+    },
+    "scene": {
+      "defaultCamera": { "preset": "home_plate" },
+      "defensePreset": "standard",
+      "actors": [
+        { "id": "off-bat", "role": "batter", "team": "offense", "at": "BATTER_R" },
+        { "id": "off-r2", "role": "runner", "team": "offense", "at": "3B_LEAD", "badge": "跑者 (冲本垒)" },
+        { "id": "ump-home", "role": "umpire", "team": "umpire", "at": "UMPIRE_HOME", "badge": "主审", "highlight": true }
+      ],
+      "actorOverrides": {
+        "def-C": { "badge": "捕手 (无球提前封路)", "highlight": true },
+        "def-CF": { "badge": "中外野手" }
+      },
+      "promptPhase": {
+        "mode": "freeze_play",
+        "durationSec": 1.6,
+        "freezeAtSec": 1.6,
+        "ballEvents": [
+          { "kind": "throw", "from": "CF", "to": [0, 1.5, -5.2], "startSec": 0.25, "durationSec": 1.35, "apex": 0.9 }
+        ],
+        "actorMoves": [
+          { "actorId": "def-CF", "faceTo": "HOME", "action": "throw", "startSec": 0.0, "durationSec": 0.55 },
+          { "actorId": "def-C", "to": [-0.55, 0, -0.45], "faceTo": "3B", "startSec": 0.2, "durationSec": 0.95 },
+          { "actorId": "off-r2", "to": [-1.25, 0, -1.25], "startSec": 0.2, "durationSec": 1.4 }
+        ],
+        "guides": [
+          { "type": "ground_ring", "at": [-0.55, 0, -0.45], "color": "#E63946", "pulse": true, "showWhen": "always", "label": "无球堵死滑垒道！" },
+          { "type": "dashed_arc", "from": "CF", "to": "HOME_COVER", "apex": 1.1, "color": "#F59E0B", "showWhen": "always" }
+        ]
+      },
+      "resolutionPhase": {
+        "steps": [
+          {
+            "stepId": "step-1-illegal-block",
+            "durationSec": 0.95,
+            "ballEvents": [
+              { "kind": "throw", "from": [0, 1.5, -5.2], "to": [-0.55, 0.7, -0.45], "startSec": 0.0, "durationSec": 0.6, "apex": 0.3 }
+            ],
+            "actorMoves": [
+              { "actorId": "off-r2", "to": [-0.6, 0, -0.6], "startSec": 0.0, "durationSec": 0.75 },
+              { "actorId": "def-C", "action": "tag", "faceTo": "3B", "startSec": 0.55, "durationSec": 0.4, "gloveBallAtEnd": true }
+            ]
+          },
+          {
+            "stepId": "step-2-safe-call",
+            "durationSec": 1.4,
+            "actorMoves": [
+              { "actorId": "off-r2", "to": "HOME", "startSec": 0.1, "durationSec": 0.45 }
+            ],
+            "umpireCall": { "type": "safe", "label": "SAFE! 无球封堵违例", "atSec": 0.25 },
+            "scoreboardPatch": { "homeScore": 3, "bases": { "first": true, "second": false, "third": false } },
+            "highlights": { "bases": ["home"] },
+            "celebrate": true
+          }
+        ]
+      }
+    }
+  }
+]

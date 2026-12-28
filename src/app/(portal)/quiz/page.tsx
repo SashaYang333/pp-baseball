@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
-import { ModulePlaceholder } from "@/components/common/ModulePlaceholder";
+import { notFound } from "next/navigation";
+import { QuizLobby } from "@/components/quiz/QuizLobby";
+import { getQuizCatalog } from "@/data/quiz/packs";
+import { isQuizRouteEnabled } from "@/lib/quiz/featureFlag";
 
 export const metadata: Metadata = {
-  title: "跑垒闯关",
-  description: "PP棒球跑垒闯关答题模块框架占位。",
+  title: "实战场景题",
+  description:
+    "3D 棒球实战场景题：小白入门、初窥门径、大佬挑战三档进阶题库，前戏定格作答与分步 3D 复盘。",
+  robots: { index: false, follow: false },
 };
 
-export default function QuizPlaceholderPage() {
-  return (
-    <ModulePlaceholder
-      badge="闯关模块 · 框架占位"
-      title="跑垒闯关答题 (/quiz)"
-      description="本页面为闯关板块框架占位，题库类型与分级结构已预留在 src/data/quiz/，后续可接入关卡解锁与本地进度保存。"
-      sections={[
-        { title: "一垒 / 二垒（初级题库）", note: "对应 src/data/quiz/beginner.ts（待补充）" },
-        { title: "三垒 / 本垒（进阶题库）", note: "对应 src/data/quiz/advanced.ts（待补充）" },
-      ]}
-    />
-  );
+export default function QuizLobbyPage() {
+  if (!isQuizRouteEnabled()) {
+    notFound();
+  }
+  const initialCatalog = getQuizCatalog();
+  return <QuizLobby initialCatalog={initialCatalog} />;
 }

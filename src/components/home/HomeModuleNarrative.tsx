@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
@@ -49,12 +50,12 @@ export function HomeModuleNarrative({ modules }: HomeModuleNarrativeProps) {
                     className={`order-2 md:col-span-7 ${reversed ? "md:order-2" : "md:order-1"}`}
                   >
                     <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[#1D3557]/10 bg-[#FAF8F5] shadow-[0_18px_45px_-22px_rgba(29,53,87,0.22)] transition-all duration-500 group-hover:border-[#1D3557]/20 group-hover:shadow-[0_26px_58px_-22px_rgba(29,53,87,0.3)]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <Image
                         src={mod.image}
                         alt={mod.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+                        fill
+                        sizes="(max-width: 768px) 100vw, 58vw"
+                        className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.035]"
                       />
                     </div>
                   </motion.div>
@@ -123,7 +124,11 @@ export function HomeModuleNarrative({ modules }: HomeModuleNarrativeProps) {
             <h3 className="text-lg font-bold tracking-tight text-[#1D3557]/55 sm:text-xl">
               敬请期待
             </h3>
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-1">
+            <div
+              className={`mt-4 grid gap-2.5 sm:gap-3 md:grid-cols-1 ${
+                upcomingModules.length > 1 ? "grid-cols-2" : "grid-cols-1"
+              }`}
+            >
               {upcomingModules.map((mod, idx) => (
                 <motion.div
                   key={mod.id}
@@ -155,14 +160,14 @@ export function HomeModuleNarrative({ modules }: HomeModuleNarrativeProps) {
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ type: "spring", stiffness: 180, damping: 20, delay: 0.1 }}
-            className="w-full overflow-hidden rounded-2xl border border-[#1D3557]/10 bg-[#FAF8F5] shadow-[0_18px_45px_-22px_rgba(29,53,87,0.22)] md:col-span-7"
+            className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[#1D3557]/10 bg-[#FAF8F5] shadow-[0_18px_45px_-22px_rgba(29,53,87,0.22)] md:col-span-7"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src="/images/home/module-upcoming-mound.png"
               alt="球场整备中"
-              loading="lazy"
-              className="aspect-[16/10] h-full w-full object-cover object-center"
+              fill
+              sizes="(max-width: 768px) 100vw, 58vw"
+              className="object-cover object-center"
             />
           </motion.div>
         </motion.div>

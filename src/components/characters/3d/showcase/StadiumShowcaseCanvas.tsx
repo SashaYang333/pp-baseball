@@ -14,6 +14,11 @@ import {
   createStadiumScoreboard3D,
   type StadiumScoreboardHandle,
 } from "@/components/stadium/3d/StadiumScoreboard";
+import {
+  createSafeWebGLRenderer,
+  disposeObject3D,
+  disposeRenderer,
+} from "@/lib/three/dispose";
 
 type StadiumViewPreset = "overview" | "home" | "scoreboard";
 
@@ -28,6 +33,7 @@ const VIEW_PRESETS: Record<
 
 export function StadiumShowcaseCanvas() {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [webglError, setWebglError] = useState<string | null>(null);
   const [viewPreset, setViewPreset] = useState<StadiumViewPreset>("overview");
   const [balls, setBalls] = useState(2);
   const [strikes, setStrikes] = useState(1);
@@ -48,6 +54,7 @@ export function StadiumShowcaseCanvas() {
     bleachers: ReturnType<typeof createStadiumBleachers3D>;
     scoreboard: StadiumScoreboardHandle;
   } | null>(null);
+  const lastHmrRef = useRef<{ stadium: object; pawn: object } | null>(null);
 
   const rebuildStadium = useCallback((hmrStadium: object, hmrPawn: object) => {
     void hmrStadium;
@@ -55,10 +62,9 @@ export function StadiumShowcaseCanvas() {
     const ctrl = sceneCtrlRef.current;
     if (!ctrl) return;
 
-    while (ctrl.stadiumGroup.children.length > 0) {
-      ctrl.stadiumGroup.remove(ctrl.stadiumGroup.children[0]);
-    }
+    ctrl.bleachers.dispose();
     ctrl.scoreboard.dispose();
+    disposeObject3D(ctrl.stadiumGroup, { removeChildren: true });
 
     const field = createStadiumField3D();
     const bleachers = createStadiumBleachers3D();
@@ -83,7 +89,40 @@ export function StadiumShowcaseCanvas() {
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 140);
     camera.position.set(...VIEW_PRESETS.overview.pos);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    let rafId = 0;
+    let contextLost = false;
+    let prev = performance.now();
+    const animateRef: { fn: ((now: number) => void) | null } = { fn: null };
+
+    const safeRenderer = createSafeWebGLRenderer(
+      container,
+      { antialias: true, powerPreference: "high-performance" },
+      {
+        onContextLost: () => {
+          contextLost = true;
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+          setWebglError("3D 画面上下文已中断，正在等待恢复…");
+        },
+        onContextRestored: () => {
+          contextLost = false;
+          setWebglError(null);
+          prev = performance.now();
+          if (!rafId && animateRef.fn) {
+            rafId = requestAnimationFrame(animateRef.fn);
+          }
+        },
+      }
+    );
+
+    if (!safeRenderer) {
+      const errRaf = requestAnimationFrame(() => {
+        setWebglError("当前浏览器环境暂不支持 WebGL 3D 渲染，请刷新或开启硬件加速。");
+      });
+      return () => cancelAnimationFrame(errRaf);
+    }
+
+    const { renderer, detachContextListeners } = safeRenderer;
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -131,6 +170,7 @@ export function StadiumShowcaseCanvas() {
     stadiumGroup.add(field.group, bleachers.group, scoreboard.group);
 
     sceneCtrlRef.current = { stadiumGroup, bleachers, scoreboard };
+    lastHmrRef.current = { stadium: STADIUM_HMR_KEY, pawn: PAWN_MODEL_HMR_KEY };
 
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -144,10 +184,12 @@ export function StadiumShowcaseCanvas() {
     });
     ro.observe(container);
 
-    let rafId = 0;
-    let prev = performance.now();
     const start = prev;
     const animate = (now: number) => {
+      if (contextLost) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const dt = Math.min((now - prev) / 1000, 0.05);
       const elapsed = (now - start) / 1000;
@@ -169,22 +211,33 @@ export function StadiumShowcaseCanvas() {
       controls.update();
       renderer.render(scene, camera);
     };
+    animateRef.fn = animate;
     rafId = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(rafId);
+      animateRef.fn = null;
       ro.disconnect();
       controls.removeEventListener("start", onStart);
       controls.dispose();
+      detachContextListeners();
+      sceneCtrlRef.current?.bleachers.dispose();
       sceneCtrlRef.current?.scoreboard.dispose();
-      renderer.dispose();
+      disposeObject3D(scene);
+      disposeRenderer(renderer, container);
       sceneCtrlRef.current = null;
+      lastHmrRef.current = null;
     };
   }, []);
 
   const hmrStadium = STADIUM_HMR_KEY;
   const hmrPawn = PAWN_MODEL_HMR_KEY;
   useEffect(() => {
+    const prev = lastHmrRef.current;
+    if (prev && Object.is(prev.stadium, hmrStadium) && Object.is(prev.pawn, hmrPawn)) {
+      return;
+    }
+    lastHmrRef.current = { stadium: hmrStadium, pawn: hmrPawn };
     rebuildStadium(hmrStadium, hmrPawn);
   }, [rebuildStadium, hmrStadium, hmrPawn]);
 
@@ -266,6 +319,11 @@ export function StadiumShowcaseCanvas() {
       {/* 3D Stadium Viewport */}
       <div className="relative h-[540px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-sky-50 shadow-md sm:h-[600px]">
         <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
+        {webglError && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-sky-50/95 px-6 text-center text-sm font-medium text-[#1D3557]">
+            {webglError}
+          </div>
+        )}
         <div className="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs font-semibold text-[#1D3557] backdrop-blur-xs">
           <Sparkles className="h-3.5 w-3.5 text-[#E63946]" />
           3D 棒球场独立建模检视：竖向修剪草纹 · 红土警戒道 · 五边形本垒与捕手区 · 两侧本垒打柱 · 记分板 BSO

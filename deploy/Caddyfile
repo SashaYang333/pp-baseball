@@ -1,0 +1,110 @@
+# ==============================================================================
+# PP Baseball 生产 Caddyfile（ICP 备案完成 + 域名解析后使用）
+#
+# 功能：
+#   1. 自动申请与续期 Let's Encrypt HTTPS 证书
+#   2. 开启 Zstd + Gzip 压缩（缓解 3M 带宽压力）
+#   3. 对 /_next/static/* 开启 1 年强缓存，对 /images/* 开启长期缓存
+#   4. 同域反代 Umami 上报脚本与接口（/u/script.js 与 /u/api/send），防 AdBlock 误杀
+#   5. 测试环境域名（test.*）与 Umami 后台子域名独立隔离
+#
+# 使用前在 ECS .env.infra 中设置：
+#   PROD_DOMAIN=ppbaseball.cn
+#   STAGING_DOMAIN=test.ppbaseball.cn
+#   UMAMI_DOMAIN=stats.ppbaseball.cn
+#   ACME_EMAIL=your-email@example.com
+#   STAGING_BASIC_AUTH_HASH=（用 `docker exec pp-baseball-caddy caddy hash-password --plaintext '密码'` 生成）
+# ==============================================================================
+
+{
+  email {$ACME_EMAIL}
+}
+
+# ---------- 生产站点 ----------
+{$PROD_DOMAIN} {
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "SAMEORIGIN"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    -Server
+  }
+
+  # 1) 同域反代 Umami 上报脚本与事件接口（仅放行 script.js 与 /api/send，不暴露管理后台）
+  handle_path /u/script.js {
+    rewrite * /script.js
+    header Cache-Control "public, max-age=86400"
+    reverse_proxy umami:3000
+  }
+
+  handle_path /u/api/send {
+    request_body {
+      max_size 16KB
+    }
+    rewrite * /api/send
+    reverse_proxy umami:3000
+  }
+
+  # 2) Next.js 带哈希静态构建产物：1 年不可变强缓存
+  @next_static path /_next/static/*
+  header @next_static Cache-Control "public, max-age=31536000, immutable"
+
+  # 3) 公共图片与静态资源：30 天缓存
+  @public_assets path /images/* /favicon.ico /icon.svg
+  header @public_assets Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
+
+  # 4) 写入接口按业务区分请求体上限（反馈最多 9 张压缩图 <= 10MB，游戏成绩仅 JSON）
+  @feedback_write_api {
+    method POST
+    path /api/feedback
+  }
+  handle @feedback_write_api {
+    request_body {
+      max_size 12MB
+    }
+    reverse_proxy app-prod:3000
+  }
+
+  @game_record_write_api {
+    method POST
+    path /api/games/records
+  }
+  handle @game_record_write_api {
+    request_body {
+      max_size 32KB
+    }
+    reverse_proxy app-prod:3000
+  }
+
+  # 5) 其余流量转发至 Next.js 生产容器
+  reverse_proxy app-prod:3000
+}
+
+# ---------- 测试站点（staging，开启 Basic Auth 避免外人访问与搜索引擎收录）----------
+{$STAGING_DOMAIN} {
+  encode zstd gzip
+
+  header {
+    X-Robots-Tag "noindex, nofollow"
+    -Server
+  }
+
+  basic_auth {
+    staging {$STAGING_BASIC_AUTH_HASH}
+  }
+
+  reverse_proxy app-staging:3000
+}
+
+# ---------- Umami 统计看板后台（独立子域名）----------
+{$UMAMI_DOMAIN} {
+  encode zstd gzip
+
+  header {
+    X-Robots-Tag "noindex, nofollow"
+    -Server
+  }
+
+  reverse_proxy umami:3000
+}

@@ -1,0 +1,157 @@
+# ==============================================================================
+# PP Baseball 杭州 ECS（2C2G / 40G 盘）生产 + 测试 + Umami 一体化编排
+#
+# 架构：
+#   - 1 个 PostgreSQL 16 实例（内存参数已针对 2G ECS 调优，内含 3 个独立库）
+#       1) pp_baseball_prod
+#       2) pp_baseball_staging
+#       3) umami
+#   - app-prod    : 生产 Next.js 容器（仅绑定 127.0.0.1:3000）
+#   - app-staging : 测试 Next.js 容器（仅绑定 127.0.0.1:3001，可按需启停）
+#   - umami       : 轻量埋点统计容器（仅绑定 127.0.0.1:3002）
+#   - caddy       : 反向代理 + 自动 HTTPS + Zstd/Gzip + 静态强缓存
+#
+# 启动示例：
+#   docker compose --env-file .env.infra up -d
+# ==============================================================================
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "20m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pp-baseball-pg
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "effective_cache_size=512MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "maintenance_work_mem=64MB"
+      - "-c"
+      - "max_connections=50"
+      - "-c"
+      - "wal_buffers=8MB"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: postgres
+      POSTGRES_PROD_USER: ${POSTGRES_PROD_USER:-pp_prod}
+      POSTGRES_PROD_PASSWORD: ${POSTGRES_PROD_PASSWORD:?POSTGRES_PROD_PASSWORD is required}
+      POSTGRES_STAGING_USER: ${POSTGRES_STAGING_USER:-pp_staging}
+      POSTGRES_STAGING_PASSWORD: ${POSTGRES_STAGING_PASSWORD:?POSTGRES_STAGING_PASSWORD is required}
+      UMAMI_DB_USER: ${UMAMI_DB_USER:-umami}
+      UMAMI_DB_PASSWORD: ${UMAMI_DB_PASSWORD:?UMAMI_DB_PASSWORD is required}
+      TZ: Asia/Shanghai
+    # 严禁对公网开放 5432！仅允许本机 SSH 隧道调试
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./deploy/postgres/init-dbs.sh:/docker-entrypoint-initdb.d/01-init-dbs.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  app-prod:
+    image: ${PROD_IMAGE:?PROD_IMAGE is required}
+    container_name: pp-baseball-prod
+    restart: unless-stopped
+    logging: *default-logging
+    env_file:
+      - .env.prod
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - prod_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  app-staging:
+    image: ${STAGING_IMAGE:-${PROD_IMAGE}}
+    container_name: pp-baseball-staging
+    restart: unless-stopped
+    logging: *default-logging
+    env_file:
+      - .env.staging
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - staging_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    container_name: pp-baseball-umami
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      DATABASE_URL: postgresql://${UMAMI_DB_USER:-umami}:${UMAMI_DB_PASSWORD}@postgres:5432/umami
+      DATABASE_TYPE: postgresql
+      APP_SECRET: ${UMAMI_APP_SECRET:?UMAMI_APP_SECRET is required}
+      DISABLE_TELEMETRY: "1"
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3002:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: pp-baseball-caddy
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PROD_DOMAIN: ${PROD_DOMAIN:-localhost}
+      STAGING_DOMAIN: ${STAGING_DOMAIN:-staging.localhost}
+      UMAMI_DOMAIN: ${UMAMI_DOMAIN:-stats.localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+      STAGING_BASIC_AUTH_HASH: ${STAGING_BASIC_AUTH_HASH:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # 未完成 ICP 备案前，可在 .env.infra 将 CADDYFILE_PATH 设为 ./deploy/Caddyfile.pre-icp
+      - ${CADDYFILE_PATH:-./deploy/Caddyfile}:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app-prod
+      - umami
+    networks:
+      - internal
+
+volumes:
+  pg_data:
+  prod_uploads:
+  staging_uploads:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    driver: bridge

@@ -15,9 +15,9 @@ export interface ModuleCardConfig {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "首页" },
   { href: "/rules", label: "规则" },
   { href: "/games", label: "小游戏" },
+  { href: "/glossary", label: "术语" },
   { href: "/contact", label: "联系我们" },
 ];
 
@@ -46,19 +46,31 @@ export const MODULE_CARDS: ModuleCardConfig[] = [
     id: "glossary",
     href: "/glossary",
     title: "专业术语",
-    badge: "敬请期待",
-    description: "安打、保送、双杀、高飞牺牲打……把解说常念叨的棒球黑话翻译成人话，以后看球再也不用边看边搜。",
+    badge: "3D 活体词典",
+    description: "安打、保送、双杀、OPS……左侧目录一秒查词，3D 球场演示与大屏算分联动，以后看球再也不用边看边搜。",
+    ctaLabel: "去查 3D 术语",
     image: "/images/home/module-glossary.png",
-    status: "coming_soon",
+    status: "available",
   },
   {
     id: "quiz",
     href: "/quiz",
-    title: "进阶场景题",
-    badge: "敬请期待",
+    title: "实战场景题",
+    badge: "3D 场景",
     description:
-      "球一打出去，场上球员各忙各的是在干啥？通过真实比赛局面，带你读懂每一个 Play 。",
+      "球一打出去，场上球员各忙各的是在干啥？通过真实比赛局面与 3D 拆解，带你读懂每一个 Play。",
+    ctaLabel: "进去练练",
     image: "/images/home/module-quiz.png",
+    status: "coming_soon",
+  },
+  {
+    id: "pitches",
+    href: "/pitches",
+    title: "球种图鉴",
+    badge: "3D 球路",
+    description:
+      "四缝线、滑球、曲球、变速球、Sweeper……3D 拆解握法、旋转轴与变化轨迹，看懂投手手里每一颗魔球。",
+    image: "/images/home/module-upcoming-mound.png",
     status: "coming_soon",
   },
 ];

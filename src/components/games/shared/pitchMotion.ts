@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { setPawnPose } from "@/components/characters/3d";
 import { applyThrowPose } from "@/components/rules/3d/canvas/poses";
-import type { ActiveActorHandle } from "@/components/rules/3d/canvas/types";
+import { makePitcherActorView } from "@/components/shared/3d/spawnBaseballActor";
 import {
   applyUmpireBallPose,
   applyUmpireFoulPose,
@@ -80,10 +80,7 @@ export function stepPitcherDelivery(
   dt: number,
   startPhase = 0
 ): PitchDeliveryStepResult {
-  const pitcherActor = {
-    rig: ctx.pitcher,
-    handBall: ctx.pitcherHandBall,
-  } as unknown as ActiveActorHandle;
+  const pitcherActor = makePitcherActorView(ctx.pitcher, ctx.pitcherHandBall);
 
   state.pitchElapsed += dt;
   const clampedStart = THREE.MathUtils.clamp(startPhase, 0, PITCH_THROW_RELEASE_U * 0.9);

@@ -25,10 +25,10 @@ export function RulesHudMobile(props: RulesHudViewProps) {
     <div className="fixed inset-x-0 bottom-0 z-20 md:hidden">
       <div
         data-tour-hud="mobile"
-        className={`relative flex w-full flex-col border-t-2 border-emerald-500/45 bg-white/96 px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(15,23,42,0.12)] backdrop-blur-md ${
+        className={`relative flex w-full flex-col border-t-2 border-emerald-500/45 bg-white/96 pt-2.5 pr-[max(0.875rem,env(safe-area-inset-right))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[max(0.875rem,env(safe-area-inset-left))] shadow-[0_-6px_24px_rgba(15,23,42,0.12)] backdrop-blur-md ${
           isHudCollapsed
             ? ""
-            : "min-h-[calc(224px+env(safe-area-inset-bottom))] max-h-[58dvh]"
+            : "min-h-[calc(224px+env(safe-area-inset-bottom))] max-h-[58svh]"
         }`}
       >
         {/* Screen-Centered Progress aligned vertically with Chapter Tag */}
@@ -47,7 +47,7 @@ export function RulesHudMobile(props: RulesHudViewProps) {
           </div>
         ) : (
           /* Floated right 112px Diamond flush with Chapter Tag, with Title & Narration wrapping cleanly around it */
-          <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
             <div data-tour-id="diamond-runner" className="float-right mb-1.5 ml-3">
               <MiniDiamondRunner
                 chapterIndex={chapterIndex}

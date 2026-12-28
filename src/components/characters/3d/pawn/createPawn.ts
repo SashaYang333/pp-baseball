@@ -95,7 +95,9 @@ export function createBaseballPawn(opts: PawnOptions): PawnRig {
   let capGroup: THREE.Group | null = null;
   if (hasCap) {
     if (role === "batter" || role === "runner") {
-      capGroup = createOffenseHelmet3D({ color: palette.cap });
+      capGroup = createOffenseHelmet3D({
+        color: palette.cap,
+      });
     } else {
       capGroup = createDefenseCap3D({
         color: palette.cap,

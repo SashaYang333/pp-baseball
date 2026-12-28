@@ -9,21 +9,23 @@ const tmpHandPos = new THREE.Vector3();
 const tmpBatDir = new THREE.Vector3();
 
 /**
- * Aligns both batter hands cleanly onto the bat grip (top right hand at y=0.175,
+ * Aligns both batter hands cleanly onto the bat grip (default: top right hand at y=0.175,
  * bottom left hand at y=0.065 just above the knob) along `batDir` in bodyPivot space.
  */
 export function applyBatGrip(
   rig: PawnRig,
   topHandPos: THREE.Vector3,
-  batDir: THREE.Vector3
+  batDir: THREE.Vector3,
+  topOffset = 0.175,
+  handSpread = 0.11
 ): void {
   const { rightHandAnchor, leftHandAnchor, batGroup } = rig;
   rightHandAnchor.position.copy(topHandPos);
   rightHandAnchor.rotation.set(0, 0, 0);
-  leftHandAnchor.position.copy(topHandPos).addScaledVector(batDir, -0.11);
+  leftHandAnchor.position.copy(topHandPos).addScaledVector(batDir, -handSpread);
   leftHandAnchor.rotation.set(0, 0, 0);
   if (batGroup) {
-    batGroup.position.copy(batDir).multiplyScalar(-0.175);
+    batGroup.position.copy(batDir).multiplyScalar(-topOffset);
     batGroup.quaternion.setFromUnitVectors(BAT_UP_AXIS, batDir);
   }
 }

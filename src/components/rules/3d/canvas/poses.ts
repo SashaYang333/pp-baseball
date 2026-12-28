@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  HEAD_REST_Y,
   applyBatGrip,
   setPawnPose,
   type PawnRig,
@@ -19,6 +20,49 @@ export function setRunnerIdlePose(rig: PawnRig): void {
   rig.rightHandAnchor.position.set(-0.37, 0.34, 0.08);
   rig.rightHandAnchor.rotation.set(0, 0, 0);
   if (rig.batGroup) rig.batGroup.visible = false;
+}
+
+/**
+ * Applies a clearly distinguishable feet-first slide (reclined backward, braking onto the bag)
+ * or head-first dive (belly-flat forward with arms extended to touch the bag).
+ * `amount` ∈ [0, 1] blends smoothly between upright stance and full slide/dive;
+ * `leap` ∈ [0, 1] adds the brief airborne launch right at dive entry.
+ */
+export function applyRunnerSlidePose(
+  rig: PawnRig,
+  style: "feet-first" | "head-first",
+  amount: number,
+  leap = 0
+): void {
+  const s = Math.max(0, Math.min(1, amount));
+  const { bodyPivot, torsoGroup, headGroup, leftHandAnchor, rightHandAnchor, shadowMesh } = rig;
+  rig.pose = "idle";
+  torsoGroup.position.set(0, 0, 0);
+  torsoGroup.rotation.set(0, 0, 0);
+  torsoGroup.scale.set(1, 1, 1);
+  headGroup.position.set(0, HEAD_REST_Y, 0);
+  leftHandAnchor.rotation.set(0, 0, 0);
+  rightHandAnchor.rotation.set(0, 0, 0);
+  if (rig.batGroup) rig.batGroup.visible = false;
+
+  if (style === "feet-first") {
+    // Feet-first slide: recline backward low to the red dirt, chin tucked forward, arms out for balance
+    bodyPivot.position.set(0, 0.03 + 0.12 * s, 0.18 * s);
+    bodyPivot.rotation.set(-1.12 * s, 0.14 * s, 0.18 * s);
+    headGroup.rotation.set(0.62 * s, -0.1 * s, -0.1 * s);
+    leftHandAnchor.position.set(0.37 + 0.05 * s, 0.34 + 0.1 * s, 0.08 + 0.04 * s);
+    rightHandAnchor.position.set(-0.37 - 0.05 * s, 0.34 + 0.1 * s, 0.08 + 0.04 * s);
+    shadowMesh.scale.set(1.04 + 0.1 * s, 1, 0.92 + 0.66 * s);
+  } else {
+    // Head-first dive: launch forward & skim flat across the dirt with both hands reaching squarely onto the bag
+    const leapY = Math.max(0, leap) * 0.14;
+    bodyPivot.position.set(0, 0.03 + 0.21 * s + leapY, -0.68 * s);
+    bodyPivot.rotation.set(1.36 * s, 0, 0);
+    headGroup.rotation.set(-0.88 * s, 0, 0);
+    leftHandAnchor.position.set(0.37 - 0.19 * s, 0.34 + 0.62 * s, 0.08 + 0.22 * s);
+    rightHandAnchor.position.set(-0.37 + 0.19 * s, 0.34 + 0.62 * s, 0.08 + 0.22 * s);
+    shadowMesh.scale.set(1.04 + 0.06 * s, 1, 0.92 + 0.78 * s);
+  }
 }
 
 export function applyThrowPose(
@@ -212,6 +256,65 @@ export function applyBatterSwingPose(
     tmpHandPos.set(-0.3, 0.41, 0.12);
     tmpBatDir.set(-0.38, 0.84, -0.39).normalize();
     applyBatGrip(rig, tmpHandPos, tmpBatDir);
+  }
+}
+
+/**
+ * Batter squares around to bunt: pivots open toward the pitcher, crouches slightly,
+ * keeps left hand on the bat knob/end (~0.065m) and slides right hand up to 50% (~0.31m on 0.62m bat).
+ */
+export function applyBatterBuntPose(rig: PawnRig, u: number): void {
+  const { bodyPivot, headGroup } = rig;
+  const STANCE_TORSO_Y = -0.16;
+  const BUNT_TORSO_Y = 1.15;
+  const STANCE_HAND_X = -0.3;
+  const STANCE_HAND_Y = 0.41;
+  const STANCE_HAND_Z = 0.12;
+  const BUNT_HAND_X = -0.11;
+  const BUNT_HAND_Y = 0.469;
+  const BUNT_HAND_Z = 0.378;
+
+  const STANCE_BAT_DIR = tmpBatDir.set(-0.38, 0.84, -0.39).normalize().clone();
+  const BUNT_BAT_DIR_X = -0.94;
+  const BUNT_BAT_DIR_Y = 0.12;
+  const BUNT_BAT_DIR_Z = 0.32;
+
+  if (u < 0.14) {
+    bodyPivot.position.y = 0.03;
+    bodyPivot.rotation.set(0.06, STANCE_TORSO_Y, 0);
+    headGroup.rotation.set(-0.04, 0.74 - STANCE_TORSO_Y, 0);
+    tmpHandPos.set(STANCE_HAND_X, STANCE_HAND_Y, STANCE_HAND_Z);
+    applyBatGrip(rig, tmpHandPos, STANCE_BAT_DIR);
+  } else {
+    const sq = smoothstep01((u - 0.14) / 0.16);
+    const tap =
+      u >= 0.36 && u < 0.5
+        ? Math.sin(((u - 0.36) / 0.14) * Math.PI) * 0.06
+        : 0;
+    const torsoY = STANCE_TORSO_Y + (BUNT_TORSO_Y - STANCE_TORSO_Y) * sq;
+    bodyPivot.position.y = 0.03 - 0.015 * sq;
+    bodyPivot.rotation.set(0.06 + 0.08 * sq, torsoY, 0);
+    headGroup.rotation.set(
+      -0.04 + 0.02 * sq,
+      0.74 + (1.35 - 0.74) * sq - torsoY,
+      0
+    );
+    tmpHandPos.set(
+      STANCE_HAND_X + (BUNT_HAND_X - STANCE_HAND_X) * sq,
+      STANCE_HAND_Y + (BUNT_HAND_Y - STANCE_HAND_Y) * sq,
+      STANCE_HAND_Z + (BUNT_HAND_Z - STANCE_HAND_Z) * sq + tap
+    );
+    tmpBatDir
+      .set(
+        STANCE_BAT_DIR.x + (BUNT_BAT_DIR_X - STANCE_BAT_DIR.x) * sq,
+        STANCE_BAT_DIR.y + (BUNT_BAT_DIR_Y - STANCE_BAT_DIR.y) * sq,
+        STANCE_BAT_DIR.z + (BUNT_BAT_DIR_Z - STANCE_BAT_DIR.z) * sq
+      )
+      .normalize();
+    // 0.62m bat: bottom left hand stays at 0.065m (knob end), top right hand slides to 0.31m (50%)
+    const topOffset = 0.175 + (0.31 - 0.175) * sq;
+    const handSpread = 0.11 + (0.245 - 0.11) * sq;
+    applyBatGrip(rig, tmpHandPos, tmpBatDir, topOffset, handSpread);
   }
 }
 

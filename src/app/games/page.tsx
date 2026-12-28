@@ -6,7 +6,7 @@ import { GAME_VIEWPORT_BOUNDS_CLASS, GAMES_CATALOG } from "@/config/games";
 import type { Difficulty, GameId } from "@/lib/games/types";
 
 export const metadata: Metadata = {
-  title: "小游戏实验室 | PP棒球",
+  title: "小游戏实验室",
   description: "PS5 风格 3D 棒球互动小游戏大厅：主审好坏球、模拟打击笼、王牌投球对决。",
 };
 
@@ -28,7 +28,7 @@ export default function GamesLobbyPage({
   searchParams: Promise<{ game?: string; difficulty?: string }>;
 }) {
   return (
-    <div className={`relative ${GAME_VIEWPORT_BOUNDS_CLASS}`}>
+    <div className={GAME_VIEWPORT_BOUNDS_CLASS}>
       <Suspense fallback={<BaseballLoading visible />}>
         <GamesLobbyContent searchParams={searchParams} />
       </Suspense>

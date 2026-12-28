@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowLeft, HelpCircle, Volume2, VolumeX } from "lucide-react";
@@ -8,7 +9,14 @@ import { GAME_VIEWPORT_BOUNDS_CLASS } from "@/config/games";
 import { resolveGameBackHref } from "@/lib/games/navigation";
 import { gameSfx } from "@/lib/games/soundEffects";
 import type { Difficulty } from "@/lib/games/types";
-import { CameraDebugPanel } from "./CameraDebugPanel";
+
+const CameraDebugPanel =
+  process.env.NODE_ENV !== "production"
+    ? dynamic(
+        () => import("./CameraDebugPanel").then((mod) => mod.CameraDebugPanel),
+        { ssr: false }
+      )
+    : null;
 
 export type EdgeFlashKind = "correct" | "wrong" | null;
 
@@ -49,13 +57,15 @@ export function GameShell({
 
   return (
     <div
-      className={`relative ${GAME_VIEWPORT_BOUNDS_CLASS} bg-sky-100 text-slate-900 select-none`}
+      className={`${GAME_VIEWPORT_BOUNDS_CLASS} bg-sky-100 text-slate-900 select-none`}
     >
       {/* Main 3D + HUD content */}
       {children}
 
-      {/* Camera Debug Panel (only active when ?debug=1) */}
-      <CameraDebugPanel />
+      {/* Camera Debug Panel (only active when ?debug=1 outside production) */}
+      {process.env.NODE_ENV !== "production" &&
+        searchParams.get("debug") === "1" &&
+        CameraDebugPanel && <CameraDebugPanel />}
 
       {/* Screen-edge feedback glow */}
       {edgeFlash && (
@@ -69,7 +79,7 @@ export function GameShell({
       )}
 
       {/* Top HUD Bar */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 sm:px-5">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-2 pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-3 pl-[max(0.75rem,env(safe-area-inset-left))] sm:px-5">
         <div className="pointer-events-auto flex items-center gap-2">
           <Link
             href={backHref}

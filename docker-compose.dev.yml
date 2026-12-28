@@ -1,0 +1,25 @@
+# 本地开发专用 PostgreSQL（仅监听本机 127.0.0.1:5432）
+# 启动命令：docker compose -f docker-compose.dev.yml --env-file .env.local up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pp-baseball-dev-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pp_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pp_dev_local_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-pp_baseball_dev}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pp_baseball_dev_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pp_dev} -d ${POSTGRES_DB:-pp_baseball_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pp_baseball_dev_pgdata:

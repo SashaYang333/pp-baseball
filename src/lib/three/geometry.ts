@@ -22,7 +22,6 @@ export function buildTaperedCurvedStallGeometry(
   radialSegments = 20
 ): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(curvePoints);
-  const frames = curve.computeFrenetFrames(tubularSegments, false);
 
   const capRings = 5;
   const totalRings = tubularSegments + 1 + capRings * 2;
@@ -36,7 +35,6 @@ export function buildTaperedCurvedStallGeometry(
   const normal = new THREE.Vector3();
   const binormal = new THREE.Vector3();
   const refForward = new THREE.Vector3(0, 0, 1);
-  void frames;
 
   for (let rIdx = 0; rIdx < totalRings; rIdx++) {
     let uCurve = 0;

@@ -19,6 +19,8 @@ export function syncFlyOutPlay(
   const subU = flight.flyOutSubU;
   const seqIdx = flight.flyOutSeqIndex ?? 0;
   const flyTarget = flight.flyOutTarget ?? [-2.6, 0.85, -14.0];
+  const stepDuration = flight.cycleDuration / Math.max(1, flight.flyOutSeqLen ?? 3);
+  const UNIFORM_RUN_SPEED = 3.0;
 
   // On 3rd out (exitAllToDugout), all 9 defenders jog off to 1B dugout after 0.68
   if (flight.flyOutExitAll && actor.team === "defense") {
@@ -77,57 +79,47 @@ export function syncFlyOutPlay(
       actor.rig.root.position.copy(actor.homePosition);
       actor.rig.root.rotation.y = actor.homeRotationY;
       if (actor.rig.batGroup) actor.rig.batGroup.visible = true;
-      const swingU = calcSwingU(subU, 0.12, flight.cycleDuration / 3);
+      const swingU = calcSwingU(subU, 0.12, stepDuration);
       applyBatterSwingPose(actor.rig, swingU);
-    } else if (subU < 0.58) {
-      updateDroppedBatToss(actorDroppedBat, subU, 0.14, 0.94);
-      actor.rig.root.visible = true;
-      if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
-      setPawnPose(actor.rig, "run");
-      const rt = (subU - 0.14) / 0.44;
-      let ax: number;
-      let az: number;
-      let bx: number;
-      let bz: number;
-      let st: number;
-      if (rt < 0.14) {
-        ax = actor.homePosition.x;
-        az = actor.homePosition.z;
-        bx = FIELD_COORDS.home.x;
-        bz = FIELD_COORDS.home.z;
-        st = rt / 0.14;
-      } else if (rt < 0.84) {
-        ax = FIELD_COORDS.home.x;
-        az = FIELD_COORDS.home.z;
-        bx = FIELD_COORDS.first.x;
-        bz = FIELD_COORDS.first.z;
-        st = (rt - 0.14) / 0.7;
-      } else {
-        ax = FIELD_COORDS.first.x;
-        az = FIELD_COORDS.first.z;
-        bx = 4.1;
-        bz = -5.2;
-        st = (rt - 0.84) / 0.16;
-      }
-      actor.rig.root.position.set(ax + (bx - ax) * st, 0, az + (bz - az) * st);
-      actor.rig.root.rotation.y = Math.atan2(bx - ax, bz - az);
-      updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
-    } else if (subU < 0.9) {
-      updateDroppedBatToss(actorDroppedBat, subU, 0.14, 0.94);
-      actor.rig.root.visible = true;
-      if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
-      setPawnPose(actor.rig, "run");
-      const et = (subU - 0.58) / 0.32;
-      const sx = 4.1;
-      const sz = -5.2;
-      const ex = -5.8;
-      const ez = 0.2;
-      actor.rig.root.position.set(sx + (ex - sx) * et, 0, sz + (ez - sz) * et);
-      actor.rig.root.rotation.y = Math.atan2(ex - sx, ez - sz);
-      updatePawnAnimation(actor.rig, elapsed * 1.35, idx * 0.35);
     } else {
       updateDroppedBatToss(actorDroppedBat, subU, 0.14, 0.94);
-      actor.rig.root.visible = false;
+      const sx = actor.homePosition.x;
+      const sz = actor.homePosition.z;
+      const fx = FIELD_COORDS.first.x;
+      const fz = FIELD_COORDS.first.z;
+      const runTo1BDist = Math.hypot(fx - sx, fz - sz);
+      const arrive1BU = 0.14 + runTo1BDist / (UNIFORM_RUN_SPEED * stepDuration);
+      const exitStartU = Math.max(0.58, arrive1BU);
+      const ex = 7.6;
+      const ez = -2.0;
+      const exitDist = Math.hypot(ex - fx, ez - fz);
+      const exitEndU = exitStartU + exitDist / (UNIFORM_RUN_SPEED * stepDuration);
+
+      if (subU < arrive1BU) {
+        actor.rig.root.visible = true;
+        if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
+        setPawnPose(actor.rig, "run");
+        const t = (subU - 0.14) / (arrive1BU - 0.14);
+        actor.rig.root.position.set(sx + (fx - sx) * t, 0, sz + (fz - sz) * t);
+        actor.rig.root.rotation.y = Math.atan2(fx - sx, fz - sz);
+        updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
+      } else if (subU < exitStartU) {
+        actor.rig.root.visible = true;
+        if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
+        setPawnPose(actor.rig, "idle");
+        actor.rig.root.position.set(fx, 0, fz);
+        actor.rig.root.rotation.y = Math.atan2(fx - sx, fz - sz);
+      } else if (subU < exitEndU) {
+        actor.rig.root.visible = true;
+        if (actor.rig.batGroup) actor.rig.batGroup.visible = false;
+        setPawnPose(actor.rig, "run");
+        const et = (subU - exitStartU) / (exitEndU - exitStartU);
+        actor.rig.root.position.set(fx + (ex - fx) * et, 0, fz + (ez - fz) * et);
+        actor.rig.root.rotation.y = Math.atan2(ex - fx, ez - fz);
+        updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
+      } else {
+        actor.rig.root.visible = false;
+      }
     }
     return true;
   }
@@ -168,18 +160,25 @@ export function syncFlyOutPlay(
     const mz = moveTarget[2];
     const hx = actor.homePosition.x;
     const hz = actor.homePosition.z;
+    const dist = Math.hypot(mx - hx, mz - hz);
+    const endRun = Math.min(
+      isCatcher ? 0.44 : 0.48,
+      0.12 + (dist > 0.01 ? dist / (UNIFORM_RUN_SPEED * stepDuration) : 0)
+    );
+    const returnEnd = Math.min(
+      0.96,
+      0.68 + (dist > 0.01 ? dist / (UNIFORM_RUN_SPEED * stepDuration) : 0)
+    );
 
     if (subU < 0.12) {
       setPawnPose(actor.rig, "idle");
       actor.rig.root.position.copy(actor.homePosition);
       actor.rig.root.rotation.y = actor.homeRotationY;
       actor.gloveBall.visible = false;
-    } else if (subU < (isCatcher ? 0.42 : 0.48)) {
-      const endRun = isCatcher ? 0.42 : 0.48;
+    } else if (subU < endRun && endRun > 0.12) {
       const t = (subU - 0.12) / (endRun - 0.12);
-      const s = t * t * (3 - 2 * t);
       setPawnPose(actor.rig, "run");
-      actor.rig.root.position.set(hx + (mx - hx) * s, 0, hz + (mz - hz) * s);
+      actor.rig.root.position.set(hx + (mx - hx) * t, 0, hz + (mz - hz) * t);
       actor.rig.root.rotation.y = Math.atan2(mx - hx, mz - hz);
       updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
       actor.gloveBall.visible = false;
@@ -192,7 +191,7 @@ export function syncFlyOutPlay(
       if (isCatcher) {
         if (subU < 0.52) {
           // Reach glove high & look up to track fly ball
-          const lt = Math.min(1, (subU - 0.42) / 0.08);
+          const lt = Math.min(1, (subU - endRun) / 0.1);
           actor.rig.headGroup.rotation.x = -0.34 * lt;
           actor.rig.leftHandAnchor.position.set(
             0.38 - 0.14 * lt,
@@ -212,15 +211,15 @@ export function syncFlyOutPlay(
           actor.gloveBall.visible = true;
         }
       } else {
+        actor.rig.headGroup.rotation.x = subU < 0.52 ? -0.22 : 0;
         actor.gloveBall.visible = false;
       }
-    } else if (!flight.flyOutExitAll && subU < 0.94) {
-      const t = (subU - 0.68) / 0.26;
-      const s = t * t * (3 - 2 * t);
+    } else if (!flight.flyOutExitAll && subU < returnEnd && returnEnd > 0.68) {
+      const t = (subU - 0.68) / (returnEnd - 0.68);
       setPawnPose(actor.rig, "run");
-      actor.rig.root.position.set(mx + (hx - mx) * s, 0, mz + (hz - mz) * s);
+      actor.rig.root.position.set(mx + (hx - mx) * t, 0, mz + (hz - mz) * t);
       actor.rig.root.rotation.y = Math.atan2(hx - mx, hz - mz);
-      updatePawnAnimation(actor.rig, elapsed * 1.25, idx * 0.35);
+      updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
       actor.gloveBall.visible = false;
     } else {
       setPawnPose(actor.rig, "idle");

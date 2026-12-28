@@ -52,6 +52,7 @@ export function createStadiumEffects3D(): StadiumEffectsHandle {
 
   const dispose = () => {
     highlights.dispose();
+    ballFlight.dispose();
     fireworks.dispose();
   };
 

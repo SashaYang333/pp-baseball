@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useId, useState, type RefObject } from "react";
 import { animate, useMotionValue, useTransform, motion } from "framer-motion";
 
 interface BrandLogoMarkProps {
@@ -27,6 +27,7 @@ export function BrandLogoMark({
   baseballRef,
 }: BrandLogoMarkProps) {
   const [unfoldDone, setUnfoldDone] = useState(!animateUnfold && unfolded);
+  const clipId = useId();
   const progress = useMotionValue(!animateUnfold && unfolded ? 1 : 0);
 
   const maskImage = useTransform(progress, (p) => {
@@ -100,7 +101,7 @@ export function BrandLogoMark({
         className="pointer-events-none absolute inset-0 h-full w-full"
       >
         <defs>
-          <clipPath id="hero-baseball-clip">
+          <clipPath id={clipId}>
             <circle cx="0" cy="0" r="32.5" />
           </clipPath>
         </defs>
@@ -111,7 +112,7 @@ export function BrandLogoMark({
               {!unfoldDone && showBall && (
                 <motion.g style={{ opacity: overlayBallOpacity }}>
                   <circle cx="0" cy="0" r="32.5" fill="#FFFFFF" stroke="#0B0B0B" strokeWidth="6.4" />
-                  <g clipPath="url(#hero-baseball-clip)" fill="none" stroke="#D92626" strokeLinecap="round">
+                  <g clipPath={`url(#${clipId})`} fill="none" stroke="#D92626" strokeLinecap="round">
                     <path d="M -18.5,-27 C -8,-10 -8,10 -18.5,27" strokeWidth="5.2" />
                     <path d="M 18.5,-27 C 8,-10 8,10 18.5,27" strokeWidth="5.2" />
                   </g>

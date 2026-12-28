@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   PAWN_MODEL_HMR_KEY,
-  createBaseball3D,
   createBaseballPawn,
   createBat3D,
 } from "@/components/characters/3d";
-import { createStadiumBleachers3D } from "@/components/stadium/3d/StadiumBleachers";
 import {
-  FIELD_COORDS,
-  STADIUM_HMR_KEY,
-  createStadiumField3D,
-} from "@/components/stadium/3d/StadiumField";
-import { createStadiumScoreboard3D } from "@/components/stadium/3d/StadiumScoreboard";
+  applyAdaptivePullback,
+  computeAdaptiveLens,
+  createStadiumStage,
+  type StadiumStageHandle,
+} from "@/components/shared/3d/createStadiumStage";
+import { spawnBaseballActor } from "@/components/shared/3d/spawnBaseballActor";
+import { FIELD_COORDS, STADIUM_HMR_KEY } from "@/components/stadium/3d/StadiumField";
 import type { ComicPanelId } from "@/data/rules";
+import { disposeObject3D } from "@/lib/three/dispose";
 import {
   EFFECTS_HMR_KEY,
   createStadiumEffects3D,
@@ -49,40 +49,10 @@ interface UseRules3DSceneParams {
   badgeItems: FloatingBadgeItem[];
   badgeElsRef: MutableRefObject<Record<string, HTMLDivElement | null>>;
   onReady?: () => void;
+  onError?: (err: unknown) => void;
 }
 
-const BASE_CAMERA_FOV = 42;
-const MAX_MOBILE_FOV = 48;
-const REF_DESKTOP_ASPECT = 1.35;
-const BASE_MAX_DISTANCE = 34;
-
-function computeAdaptiveLens(aspect: number) {
-  if (aspect >= REF_DESKTOP_ASPECT) {
-    return { fov: BASE_CAMERA_FOV, distScale: 1, maxDistance: BASE_MAX_DISTANCE };
-  }
-  const safeAspect = Math.max(0.42, aspect);
-  const t = Math.min(1, (REF_DESKTOP_ASPECT - safeAspect) / (REF_DESKTOP_ASPECT - 0.5));
-  const fov = BASE_CAMERA_FOV + t * (MAX_MOBILE_FOV - BASE_CAMERA_FOV);
-  const fovGain =
-    Math.tan((fov * Math.PI) / 360) / Math.tan((BASE_CAMERA_FOV * Math.PI) / 360);
-  const rawRatio = REF_DESKTOP_ASPECT / safeAspect;
-  const desiredGain = Math.min(2.15, Math.pow(rawRatio, 0.78));
-  const distScale = Math.max(1, desiredGain / fovGain);
-  return {
-    fov,
-    distScale,
-    maxDistance: Math.max(BASE_MAX_DISTANCE, Math.ceil(BASE_MAX_DISTANCE * distScale)),
-  };
-}
-
-function applyAdaptivePullback(
-  basePos: THREE.Vector3,
-  baseTarget: THREE.Vector3,
-  distScale: number,
-  out: THREE.Vector3
-) {
-  return out.copy(basePos).sub(baseTarget).multiplyScalar(distScale).add(baseTarget);
-}
+const RULES_LENS_CONFIG = { baseMaxDistance: 34 };
 
 export function useRules3DScene({
   slideId,
@@ -93,31 +63,27 @@ export function useRules3DScene({
   badgeItems,
   badgeElsRef,
   onReady,
+  onError,
 }: UseRules3DSceneParams) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<StadiumStageHandle | null>(null);
 
   const onReadyRef = useRef(onReady);
+  const onErrorRef = useRef(onError);
+  const cameraReaderPropRef = useRef(cameraReaderRef);
+  const badgeItemsRef = useRef<FloatingBadgeItem[]>(badgeItems);
+  const frameSyncRef = useRef(syncActorsWithBall);
+
   useEffect(() => {
     onReadyRef.current = onReady;
-  }, [onReady]);
-
-  const cameraReaderPropRef = useRef(cameraReaderRef);
-  useEffect(() => {
+    onErrorRef.current = onError;
     cameraReaderPropRef.current = cameraReaderRef;
-  }, [cameraReaderRef]);
-
-  const badgeItemsRef = useRef<FloatingBadgeItem[]>(badgeItems);
-  useEffect(() => {
     badgeItemsRef.current = badgeItems;
-  }, [badgeItems]);
-
-  // Keep rAF animation loop bound to the latest module-level syncActorsWithBall across HMR
-  const frameSyncRef = useRef(syncActorsWithBall);
-  useEffect(() => {
     frameSyncRef.current = syncActorsWithBall;
   });
 
   const sceneCtrlRef = useRef<SceneController | null>(null);
+  const lastHmrRef = useRef<{ stadium: object; pawn: object; effects: object } | null>(null);
 
   const buildStadiumArchitecture = useCallback(
     (hmrStadium: object, hmrPawn: object, hmrEffects: object) => {
@@ -125,30 +91,17 @@ export function useRules3DScene({
       void hmrPawn;
       void hmrEffects;
       const ctrl = sceneCtrlRef.current;
-      if (!ctrl) return;
+      const stage = stageRef.current;
+      if (!ctrl || !stage) return;
 
-      while (ctrl.stadiumGroup.children.length > 0) {
-        ctrl.stadiumGroup.remove(ctrl.stadiumGroup.children[0]);
-      }
-      ctrl.scoreboard.dispose();
+      const rebuilt = stage.rebuildStadium();
+      ctrl.bleachers = rebuilt.bleachers;
+      ctrl.scoreboard = rebuilt.scoreboard;
 
-      const field = createStadiumField3D();
-      const bleachers = createStadiumBleachers3D();
-      const scoreboard = createStadiumScoreboard3D();
-
-      ctrl.stadiumGroup.add(field.group);
-      ctrl.stadiumGroup.add(bleachers.group);
-      ctrl.stadiumGroup.add(scoreboard.group);
-
-      while (ctrl.effectsGroup.children.length > 0) {
-        ctrl.effectsGroup.remove(ctrl.effectsGroup.children[0]);
-      }
       ctrl.effects.dispose();
+      disposeObject3D(ctrl.effectsGroup, { removeChildren: true });
       const effects = createStadiumEffects3D();
       ctrl.effectsGroup.add(effects.group);
-
-      ctrl.bleachers = bleachers;
-      ctrl.scoreboard = scoreboard;
       ctrl.effects = effects;
     },
     []
@@ -158,100 +111,151 @@ export function useRules3DScene({
     const container = containerRef.current;
     if (!container) return;
 
-    const width = container.clientWidth || 1080;
-    const height = container.clientHeight || 640;
+    let readyNotified = false;
+    let renderedFrames = 0;
+    const projVec = new THREE.Vector3();
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#E8F2F8");
-    scene.fog = new THREE.Fog("#E8F2F8", 42, 92);
-
-    const initialAspect = width / height;
-    const initialLens = computeAdaptiveLens(initialAspect);
-    const camera = new THREE.PerspectiveCamera(initialLens.fov, initialAspect, 0.1, 160);
-    camera.position.set(0, 11, 10);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(width, height);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
-    container.appendChild(renderer.domElement);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.maxPolarAngle = Math.PI * 0.47;
-    controls.minDistance = 2.2;
-    controls.maxDistance = initialLens.maxDistance;
-
-    const onUserDragStart = () => {
-      if (sceneCtrlRef.current) {
-        sceneCtrlRef.current.userHasDragged = true;
-        sceneCtrlRef.current.camTransition.active = false;
-        sceneCtrlRef.current.cameraIntro.active = false;
-      }
+    const notifyReadyOnce = () => {
+      if (readyNotified) return;
+      readyNotified = true;
+      onReadyRef.current?.();
     };
-    controls.addEventListener("start", onUserDragStart);
+
+    const { stage, dispose } = createStadiumStage(container, {
+      initialCameraPosition: [0, 11, 10],
+      minDistance: 2.2,
+      lensConfig: RULES_LENS_CONFIG,
+      onUserDragStart: () => {
+        if (sceneCtrlRef.current) {
+          sceneCtrlRef.current.userHasDragged = true;
+          sceneCtrlRef.current.camTransition.active = false;
+          sceneCtrlRef.current.cameraIntro.active = false;
+        }
+      },
+      onContextLost: () => {
+        notifyReadyOnce();
+      },
+      onError: (err) => {
+        onErrorRef.current?.(err);
+      },
+      onResize: (_w, _h, _aspect, lens, activeStage) => {
+        const ctrl = sceneCtrlRef.current;
+        if (!ctrl || !ctrl.hasInitializedCam) return;
+        const pull = ctrl.hasExplicitMobileOverride ? 1 : lens.distScale;
+        applyAdaptivePullback(ctrl.baseCamPos, ctrl.baseCamTarget, pull, ctrl.targetCamPos);
+        if (!ctrl.userHasDragged && !ctrl.cameraIntro.active) {
+          ctrl.camTransition.active = false;
+          activeStage.camera.position.copy(ctrl.targetCamPos);
+          activeStage.controls.target.copy(ctrl.targetLookAt);
+          activeStage.controls.update();
+        }
+      },
+      onFrame: ({ dt, elapsed, stage: activeStage }) => {
+        const ctrl = sceneCtrlRef.current;
+        if (ctrl) {
+          updateCameraMotion(ctrl, dt);
+
+          const ballFlight = ctrl.effects.update(dt, elapsed);
+          const runnerStartU = ctrl.runnerState?.preset.startU;
+          frameSyncRef.current(
+            ctrl.activeActors,
+            ballFlight,
+            elapsed,
+            ctrl.effects,
+            runnerStartU,
+            ctrl.actorPaths,
+            ctrl.actorDroppedBat,
+            ctrl.umpireOutCall,
+            ctrl.umpireSafeCall,
+            ctrl.dugoutExit,
+            ctrl.signAnimation
+          );
+
+          if (ctrl.highlightActorIds?.length) {
+            const liveSpots: HighlightedSpot[] = [];
+            ctrl.highlightActorIds.forEach((id) => {
+              const a = ctrl.activeActors.find((act) => act.id === id);
+              if (a && a.rig.root.visible) {
+                const pos: [number, number, number] = [
+                  a.rig.root.position.x,
+                  a.rig.root.position.y,
+                  a.rig.root.position.z,
+                ];
+                if (ctrl.highlightActorByTeam) {
+                  const color =
+                    a.team === "defense"
+                      ? "#2563EB"
+                      : a.team === "offense"
+                        ? "#E63946"
+                        : "#111827";
+                  liveSpots.push({ position: pos, color });
+                } else {
+                  liveSpots.push(pos);
+                }
+              }
+            });
+            ctrl.effects.setHighlightedSpots(liveSpots);
+          }
+
+          updateRunnerState(ctrl, dt, elapsed, badgeItemsRef.current, badgeElsRef.current);
+          updateScoreboardAndUmpireBadges(ctrl, ballFlight, dt, elapsed, badgeElsRef.current);
+          ctrl.bleachers.update(elapsed);
+        }
+
+        activeStage.controls.update();
+        activeStage.renderer.render(activeStage.scene, activeStage.camera);
+
+        projectFloatingBadges(
+          ctrl,
+          activeStage.camera,
+          container,
+          badgeItemsRef.current,
+          badgeElsRef.current,
+          projVec
+        );
+
+        if (!readyNotified && ctrl) {
+          renderedFrames += 1;
+          if (renderedFrames >= 2) {
+            notifyReadyOnce();
+          }
+        }
+      },
+    });
+
+    if (!stage) {
+      const errRaf = requestAnimationFrame(notifyReadyOnce);
+      return () => {
+        cancelAnimationFrame(errRaf);
+        dispose();
+      };
+    }
+
+    stageRef.current = stage;
 
     const readerRef = cameraReaderPropRef.current;
     if (readerRef) {
       const round2 = (n: number) => Math.round(n * 100) / 100;
       readerRef.current = () => ({
         cameraPos: [
-          round2(camera.position.x),
-          round2(camera.position.y),
-          round2(camera.position.z),
+          round2(stage.camera.position.x),
+          round2(stage.camera.position.y),
+          round2(stage.camera.position.z),
         ],
         cameraTarget: [
-          round2(controls.target.x),
-          round2(controls.target.y),
-          round2(controls.target.z),
+          round2(stage.controls.target.x),
+          round2(stage.controls.target.y),
+          round2(stage.controls.target.z),
         ],
       });
     }
 
-    const hemiLight = new THREE.HemisphereLight("#FFFFFF", "#8DB596", 0.95);
-    scene.add(hemiLight);
-
-    const dirLight = new THREE.DirectionalLight("#FFF8EC", 1.35);
-    dirLight.position.set(10, 18, 12);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(2048, 2048);
-    dirLight.shadow.camera.near = 2;
-    dirLight.shadow.camera.far = 52;
-    const d = 18;
-    dirLight.shadow.camera.left = -d;
-    dirLight.shadow.camera.right = d;
-    dirLight.shadow.camera.top = d;
-    dirLight.shadow.camera.bottom = -d;
-    dirLight.shadow.bias = -0.0005;
-    scene.add(dirLight);
-
-    const rimLight = new THREE.DirectionalLight("#BAE6FD", 0.45);
-    rimLight.position.set(-12, 8, -14);
-    scene.add(rimLight);
-
-    const stadiumGroup = new THREE.Group();
-    scene.add(stadiumGroup);
-
-    const field = createStadiumField3D();
-    const bleachers = createStadiumBleachers3D();
-    const scoreboard = createStadiumScoreboard3D();
-    stadiumGroup.add(field.group, bleachers.group, scoreboard.group);
-
-    const effectsGroup = new THREE.Group();
-    scene.add(effectsGroup);
     const effects = createStadiumEffects3D();
-    effectsGroup.add(effects.group);
-
-    const actorsGroup = new THREE.Group();
-    scene.add(actorsGroup);
+    stage.effectsGroup.add(effects.group);
 
     sceneCtrlRef.current = {
-      camera,
-      controls,
+      camera: stage.camera,
+      controls: stage.controls,
       baseCamPos: new THREE.Vector3(0, 11, 10),
       baseCamTarget: new THREE.Vector3(0, 0, -4.5),
       hasExplicitMobileOverride: false,
@@ -274,9 +278,9 @@ export function useRules3DScene({
         fromPos: new THREE.Vector3(),
         fromTarget: new THREE.Vector3(),
       },
-      stadiumGroup,
-      effectsGroup,
-      actorsGroup,
+      stadiumGroup: stage.stadiumGroup,
+      effectsGroup: stage.effectsGroup,
+      actorsGroup: stage.actorsGroup,
       activeActors: [],
       runnerState: null,
       actorPaths: undefined,
@@ -289,140 +293,30 @@ export function useRules3DScene({
       highlightActorByTeam: false,
       celebrateBanner: undefined,
       effects,
-      bleachers,
-      scoreboard,
+      bleachers: stage.bleachers,
+      scoreboard: stage.scoreboard,
       initialScoreboardState: { active: false, balls: 0, strikes: 0, outs: 0 },
       isHomeRunScreenOn: false,
       isUniformsScoreUpdated: false,
       lastPitchSeqKey: "",
     };
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const w = entry.contentRect.width;
-      const h = entry.contentRect.height;
-      if (w <= 0 || h <= 0) return;
-      const aspect = w / h;
-      const lens = computeAdaptiveLens(aspect);
-      camera.aspect = aspect;
-      camera.fov = lens.fov;
-      camera.updateProjectionMatrix();
-      controls.maxDistance = lens.maxDistance;
-      renderer.setSize(w, h);
-
-      const ctrl = sceneCtrlRef.current;
-      if (ctrl && ctrl.hasInitializedCam) {
-        const pull = ctrl.hasExplicitMobileOverride ? 1 : lens.distScale;
-        applyAdaptivePullback(ctrl.baseCamPos, ctrl.baseCamTarget, pull, ctrl.targetCamPos);
-        if (!ctrl.userHasDragged && !ctrl.cameraIntro.active) {
-          ctrl.camTransition.active = false;
-          camera.position.copy(ctrl.targetCamPos);
-          controls.target.copy(ctrl.targetLookAt);
-          controls.update();
-        }
-      }
-    });
-    resizeObserver.observe(container);
-
-    let rafId = 0;
-    let readyNotified = false;
-    let prevTime = performance.now();
-    const startTime = prevTime;
-    const projVec = new THREE.Vector3();
-
-    const animate = (now: number) => {
-      rafId = requestAnimationFrame(animate);
-      const dt = Math.min((now - prevTime) / 1000, 0.05);
-      const elapsed = (now - startTime) / 1000;
-      prevTime = now;
-
-      const ctrl = sceneCtrlRef.current;
-      if (ctrl) {
-        updateCameraMotion(ctrl, dt);
-
-        const ballFlight = ctrl.effects.update(dt, elapsed);
-        const runnerStartU = ctrl.runnerState?.preset.startU;
-        frameSyncRef.current(
-          ctrl.activeActors,
-          ballFlight,
-          elapsed,
-          ctrl.effects,
-          runnerStartU,
-          ctrl.actorPaths,
-          ctrl.actorDroppedBat,
-          ctrl.umpireOutCall,
-          ctrl.umpireSafeCall,
-          ctrl.dugoutExit,
-          ctrl.signAnimation
-        );
-
-        if (ctrl.highlightActorIds?.length) {
-          const liveSpots: HighlightedSpot[] = [];
-          ctrl.highlightActorIds.forEach((id) => {
-            const a = ctrl.activeActors.find((act) => act.id === id);
-            if (a && a.rig.root.visible) {
-              const pos: [number, number, number] = [
-                a.rig.root.position.x,
-                a.rig.root.position.y,
-                a.rig.root.position.z,
-              ];
-              if (ctrl.highlightActorByTeam) {
-                const color =
-                  a.team === "defense"
-                    ? "#2563EB"
-                    : a.team === "offense"
-                      ? "#E63946"
-                      : "#111827";
-                liveSpots.push({ position: pos, color });
-              } else {
-                liveSpots.push(pos);
-              }
-            }
-          });
-          ctrl.effects.setHighlightedSpots(liveSpots);
-        }
-
-        updateRunnerState(ctrl, dt, elapsed, badgeItemsRef.current, badgeElsRef.current);
-        updateScoreboardAndUmpireBadges(ctrl, ballFlight, dt, elapsed, badgeElsRef.current);
-        ctrl.bleachers.update(elapsed);
-      }
-
-      controls.update();
-      renderer.render(scene, camera);
-
-      if (!readyNotified && ctrl) {
-        readyNotified = true;
-        onReadyRef.current?.();
-      }
-
-      projectFloatingBadges(
-        ctrl,
-        camera,
-        container,
-        badgeItemsRef.current,
-        badgeElsRef.current,
-        projVec
-      );
+    lastHmrRef.current = {
+      stadium: STADIUM_HMR_KEY,
+      pawn: PAWN_MODEL_HMR_KEY,
+      effects: EFFECTS_HMR_KEY,
     };
 
-    rafId = requestAnimationFrame(animate);
+    const currentReaderPropRef = cameraReaderPropRef.current;
 
     return () => {
-      cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
-      controls.removeEventListener("start", onUserDragStart);
-      controls.dispose();
-      sceneCtrlRef.current?.scoreboard.dispose();
-      sceneCtrlRef.current?.effects.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentElement === container) {
-        container.removeChild(renderer.domElement);
+      effects.dispose();
+      dispose();
+      if (currentReaderPropRef) {
+        currentReaderPropRef.current = null;
       }
-      if (cameraReaderPropRef.current) {
-        cameraReaderPropRef.current.current = null;
-      }
+      stageRef.current = null;
       sceneCtrlRef.current = null;
+      lastHmrRef.current = null;
     };
   }, [badgeElsRef]);
 
@@ -431,6 +325,16 @@ export function useRules3DScene({
   const hmrPawn = PAWN_MODEL_HMR_KEY;
   const hmrEffects = EFFECTS_HMR_KEY;
   useEffect(() => {
+    const prev = lastHmrRef.current;
+    if (
+      prev &&
+      Object.is(prev.stadium, hmrStadium) &&
+      Object.is(prev.pawn, hmrPawn) &&
+      Object.is(prev.effects, hmrEffects)
+    ) {
+      return;
+    }
+    lastHmrRef.current = { stadium: hmrStadium, pawn: hmrPawn, effects: hmrEffects };
     buildStadiumArchitecture(hmrStadium, hmrPawn, hmrEffects);
   }, [buildStadiumArchitecture, hmrStadium, hmrPawn, hmrEffects]);
 
@@ -440,7 +344,7 @@ export function useRules3DScene({
 
     const prevLookAt = ctrl.targetLookAt.clone();
     const aspect = ctrl.camera.aspect;
-    const lens = computeAdaptiveLens(aspect);
+    const lens = computeAdaptiveLens(aspect, RULES_LENS_CONFIG);
     ctrl.camera.fov = lens.fov;
     ctrl.camera.updateProjectionMatrix();
     ctrl.controls.maxDistance = lens.maxDistance;
@@ -495,7 +399,6 @@ export function useRules3DScene({
       if (dPos < 0.05 && dTarget < 0.05) {
         ctrl.camTransition.active = false;
       } else if (fromDir.dot(toDir) < 0.2 || dPos > 14) {
-        // Large angular flip across the field: cut cleanly instead of spinning 180°
         ctrl.camTransition.active = false;
         ctrl.camera.position.copy(ctrl.targetCamPos);
         ctrl.controls.target.copy(ctrl.targetLookAt);
@@ -509,9 +412,7 @@ export function useRules3DScene({
       }
     }
 
-    while (ctrl.actorsGroup.children.length > 0) {
-      ctrl.actorsGroup.remove(ctrl.actorsGroup.children[0]);
-    }
+    disposeObject3D(ctrl.actorsGroup, { removeChildren: true });
     ctrl.activeActors = [];
     ctrl.runnerState = null;
     ctrl.actorPaths = choreography.actorPaths;
@@ -557,44 +458,22 @@ export function useRules3DScene({
         ]
       : choreography.actors;
 
-    actorsToSpawn.forEach((preset) => {
-      const rig = createBaseballPawn({
-        role: preset.role,
-        team: preset.team,
-        pose: preset.pose,
-        hasBall: false,
-        hasCap: preset.hasCap ?? true,
-        hasGlove: preset.hasGlove,
-      });
-
-      const handBall = createBaseball3D(0.9);
-      handBall.position.set(0, 0.015, 0.09);
-      handBall.visible = Boolean(preset.hasBall);
-      rig.rightHandAnchor.add(handBall);
-
-      const gloveBall = createBaseball3D(0.9);
-      gloveBall.position.set(
-        preset.role === "catcher" ? 0.006 : 0.004,
-        preset.role === "catcher" ? -0.004 : -0.024,
-        0.052
+    for (const preset of actorsToSpawn) {
+      ctrl.activeActors.push(
+        spawnBaseballActor({
+          id: preset.id,
+          role: preset.role,
+          team: preset.team,
+          position: preset.position,
+          rotationY: preset.rotationY,
+          pose: preset.pose,
+          hasBall: preset.hasBall,
+          hasCap: preset.hasCap ?? true,
+          hasGlove: preset.hasGlove,
+          parent: ctrl.actorsGroup,
+        })
       );
-      gloveBall.visible = false;
-      rig.leftHandAnchor.add(gloveBall);
-
-      rig.root.position.set(...preset.position);
-      rig.root.rotation.y = preset.rotationY;
-      ctrl.actorsGroup.add(rig.root);
-      ctrl.activeActors.push({
-        id: preset.id,
-        team: preset.team,
-        rig,
-        handBall,
-        gloveBall,
-        homePosition: new THREE.Vector3(...preset.position),
-        homeRotationY: preset.rotationY,
-        dugoutStartPos: new THREE.Vector3(...preset.position),
-      });
-    });
+    }
 
     const needsDroppedBat =
       Boolean(
@@ -602,6 +481,7 @@ export function useRules3DScene({
           Object.values(choreography.actorPaths).some((p) => p.dropBatOnStart)
       ) ||
       Boolean(choreography.ballArc?.flyOutSequence?.length) ||
+      Boolean(choreography.ballArc?.battedBallSequence?.length) ||
       Boolean(
         choreography.ballArc?.pitchSequence?.some(
           (s) => s.umpirePose === "walk" || s.umpirePose === "hbp"
@@ -629,7 +509,6 @@ export function useRules3DScene({
       if (rp.startU !== undefined) {
         rig.root.visible = false;
         droppedBat = createBat3D();
-        // Dropped flat on the 1st-base side of home plate after swinging
         droppedBat.position.set(0.75, 0.035, -0.45);
         droppedBat.rotation.set(Math.PI * 0.5, 0, -Math.PI * 0.3);
         droppedBat.visible = false;
@@ -650,7 +529,6 @@ export function useRules3DScene({
 
     if (choreography.ballArc?.roundTrip && ctrl.activeActors.length >= 2) {
       const [p1, p2] = ctrl.activeActors;
-      // Lock exact world-space right-hand release (0.14) & left-glove pocket (0.80) endpoints once
       applyRoundTripActorPose(p1, 0.14);
       applyRoundTripActorPose(p2, 0.8);
       p1.rig.root.updateMatrixWorld(true);

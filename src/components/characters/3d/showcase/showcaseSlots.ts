@@ -53,7 +53,7 @@ export const SHOWCASE_SLOTS: ShowcaseSlot[] = [
     title: "击球员 Batter",
     badge: "进攻方",
     badgeColor: "#E63946",
-    desc: "帽檐无缝贴合一体护耳打击头盔 + 木质球棒",
+    desc: "双侧圆形镂空护耳打击头盔 + 木质球棒",
     x: -2.8,
     z: -0.95,
     rotY: 0.1,
@@ -100,7 +100,7 @@ export const SHOWCASE_SLOTS: ShowcaseSlot[] = [
     title: "跑垒员 Runner",
     badge: "进攻方",
     badgeColor: "#E63946",
-    desc: "一体护耳打击头盔，前倾冲刺跑垒与上垒欢呼",
+    desc: "双侧圆形镂空护耳打击头盔，前倾冲刺跑垒与上垒欢呼",
     x: 1.4,
     z: -0.95,
     rotY: -0.05,
@@ -139,10 +139,10 @@ export const SHOWCASE_SLOTS: ShowcaseSlot[] = [
     title: "进攻打击头盔",
     badge: "独立帽子",
     badgeColor: "#E63946",
-    desc: "帽檐沿帽体下沿无缝贴合生长 + 一体平滑护耳侧翼",
+    desc: "帽檐无缝贴合 + 双侧圆形镂空护耳 + 顶部 2×2 镂空通风孔",
     x: -3.75,
     z: 1.05,
-    rotY: -0.55,
+    rotY: -1.02,
   },
   {
     id: "defense-cap",
@@ -204,6 +204,6 @@ export const SHOWCASE_SLOTS: ShowcaseSlot[] = [
 export const SHOWCASE_HIGHLIGHTS = [
   "野手手套改为大拇指与小拇指向底部掌跟U形收敛（取消圆形掌垫，还原四格镂空球挡）",
   "主审裁判佩戴护面罩（最外层银白铁网+垂挂护喉挡板）+ 正戴短帽檐主审帽",
-  "进攻打击头盔圆弧护耳 + 帽檐与帽冠底沿 100% 无缝贴合",
+  "进攻打击头盔双侧圆形镂空护耳 + 顶部 4 孔通风 + 内衬减震层，全局打者与跑垒员已同步",
   "捕手手套背面极简光滑 + 护面罩无脑后杂线",
 ];

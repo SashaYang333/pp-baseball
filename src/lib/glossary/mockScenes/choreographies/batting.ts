@@ -1,0 +1,373 @@
+import { STADIUM_DEFENSE_COORDS } from "@/lib/stadium/coords";
+import {
+  BATTER_ACTOR,
+  BATTER_RIGHT_TUPLE,
+  CATCHER_TUPLE,
+  createDefenseLineup,
+  FIRST_TUPLE,
+  PITCHER_TUPLE,
+  SECOND_TUPLE,
+  THIRD_TUPLE,
+  toTuple,
+  type GlossaryChoreographyMap,
+  type GlossaryScoreboardMap,
+} from "./helpers";
+
+export const BATTING_CHOREOGRAPHIES: GlossaryChoreographyMap = {
+  /** 1. 触击短打（牺牲触击） */
+  "glossary-bunt": {
+    cameraPos: [-0.2, 6.2, 8.6],
+    cameraTarget: [0.1, 0.45, -3.8],
+    actors: [
+      ...createDefenseLineup("idle", false),
+      { ...BATTER_ACTOR, badge: "短打打者" },
+      {
+        id: "off-r1",
+        role: "runner",
+        team: "offense",
+        position: FIRST_TUPLE,
+        rotationY: Math.atan2(SECOND_TUPLE[0] - FIRST_TUPLE[0], SECOND_TUPLE[2] - FIRST_TUPLE[2]),
+        pose: "idle",
+        badge: "一垒跑者",
+      },
+    ],
+    highlightBases: ["first", "second"],
+    ballArc: {
+      kind: "hit",
+      isBunt: true,
+      from: [0.05, 0.72, -0.12],
+      to: [0.1, 0.08, -1.55],
+      apexHeight: 0.08,
+      duration: 0.58,
+      cycleDuration: 6.4,
+      hitU: 0.16,
+      bounceTo: [0.05, 0.08, -2.15],
+      bounceApex: 0.05,
+      relayThrowTo: [4.22, 0.76, -4.55],
+    },
+    umpireOutCall: "OUT!",
+    actorPaths: {
+      "def-C": {
+        waypoints: [CATCHER_TUPLE, [0.05, 0, -2.15]],
+        startU: 0.16,
+        endU: 0.31,
+        lookAtEnd: [4.22, 0, -4.55],
+        throwAtPickup: [4.22, 0, -4.55],
+      },
+      "def-P": {
+        waypoints: [PITCHER_TUPLE, [0.15, 0, -2.85]],
+        startU: 0.16,
+        endU: 0.32,
+        lookAtEnd: [0.05, 0, -2.15],
+      },
+      "def-1B": {
+        waypoints: [toTuple(STADIUM_DEFENSE_COORDS["1B"]), [4.22, 0, -4.55]],
+        startU: 0.16,
+        endU: 0.34,
+        lookAtEnd: [0.05, 0, -2.15],
+        catchAtRelayEnd: true,
+      },
+      "off-r1": {
+        waypoints: [FIRST_TUPLE, SECOND_TUPLE],
+        startU: 0.18,
+        endU: 0.56,
+        lookAtEnd: THIRD_TUPLE,
+      },
+      batter: {
+        waypoints: [BATTER_RIGHT_TUPLE, FIRST_TUPLE],
+        startU: 0.18,
+        endU: 0.56,
+        lookAtEnd: FIRST_TUPLE,
+        dropBatOnStart: true,
+        exitAfter: { startU: 0.64, endU: 0.86, to: [7.2, 0, -2.2] },
+      },
+    },
+  },
+
+  /** 2. 满贯全垒打（Grand Slam） */
+  "glossary-grand-slam": {
+    cameraPos: [-0.02, 8.6, 10.8],
+    cameraTarget: [-0.02, 1.15, -5.6],
+    actors: [
+      ...createDefenseLineup("idle", false),
+      { ...BATTER_ACTOR, badge: undefined },
+      {
+        id: "gs-r1",
+        role: "runner",
+        team: "offense",
+        position: FIRST_TUPLE,
+        rotationY: Math.atan2(SECOND_TUPLE[0] - FIRST_TUPLE[0], SECOND_TUPLE[2] - FIRST_TUPLE[2]),
+        pose: "idle",
+      },
+      {
+        id: "gs-r2",
+        role: "runner",
+        team: "offense",
+        position: SECOND_TUPLE,
+        rotationY: Math.atan2(THIRD_TUPLE[0] - SECOND_TUPLE[0], THIRD_TUPLE[2] - SECOND_TUPLE[2]),
+        pose: "idle",
+      },
+      {
+        id: "gs-r3",
+        role: "runner",
+        team: "offense",
+        position: THIRD_TUPLE,
+        rotationY: Math.atan2(-THIRD_TUPLE[0], -THIRD_TUPLE[2]),
+        pose: "idle",
+      },
+    ],
+    ballArc: {
+      kind: "homerun",
+      from: [0, 0.92, -4.25],
+      to: [-2.8, 0.6, -21.0],
+      apexHeight: 11.2,
+      duration: 2.5,
+      cycleDuration: 11.5,
+      color: "#F59E0B",
+      highlightSequence: [
+        {
+          kind: "homerun",
+          to: [-2.8, 0.6, -21.0],
+          apexHeight: 11.2,
+          watchActorIds: ["def-LF", "def-CF", "def-RF"],
+          hitsAfter: 4,
+          runsAfter: 4,
+        },
+      ],
+    },
+  },
+
+  /** 17. 安打（Hit） */
+  "glossary-hit": {
+    cameraPos: [-0.02, 8.48, 10.64],
+    cameraTarget: [-0.02, 1.09, -5.54],
+    actors: [
+      ...createDefenseLineup("idle", false),
+      { ...BATTER_ACTOR, badge: undefined },
+    ],
+    ballArc: {
+      kind: "homerun",
+      from: [0, 0.92, -4.25],
+      to: [-2.4, 0.08, -12.8],
+      apexHeight: 2.8,
+      duration: 2.5,
+      cycleDuration: 6.8,
+      color: "#F4A261",
+      highlightSequence: [
+        {
+          kind: "single",
+          to: [-2.4, 0.08, -12.8],
+          apexHeight: 2.8,
+          bounceTo: [-3.0, 0.06, -15.0],
+          pickupActorId: "def-CF",
+          hitsAfter: 1,
+          runsAfter: 0,
+        },
+      ],
+    },
+  },
+
+  /** 18. 全垒打（Home Run） */
+  "glossary-homerun": {
+    cameraPos: [-0.02, 8.48, 10.64],
+    cameraTarget: [-0.02, 1.09, -5.54],
+    actors: [
+      ...createDefenseLineup("idle", false),
+      { ...BATTER_ACTOR, badge: undefined },
+    ],
+    ballArc: {
+      kind: "homerun",
+      from: [0, 0.92, -4.25],
+      to: [-2.5, 0.5, -20.5],
+      apexHeight: 10.5,
+      duration: 2.5,
+      cycleDuration: 11.2,
+      color: "#F4A261",
+      highlightSequence: [
+        {
+          kind: "homerun",
+          to: [-2.5, 0.5, -20.5],
+          apexHeight: 10.5,
+          watchActorIds: ["def-LF", "def-CF", "def-RF"],
+          hitsAfter: 1,
+          runsAfter: 1,
+        },
+      ],
+    },
+  },
+
+  /** 20. 滚地球（GB） */
+  "glossary-batted-gb": {
+    cameraPos: [0, 7.0, 10.2],
+    cameraTarget: [0, 0.9, -6.2],
+    actors: [
+      ...createDefenseLineup("idle", false),
+      { ...BATTER_ACTOR, badge: undefined },
+    ],
+    ballArc: {
+      kind: "hit",
+      from: [0, 0.92, -4.25],
+      to: [-2.45, 1.38, -8.55],
+      apexHeight: 1.0,
+      duration: 2.0,
+      cycleDuration: 4.2,
+      battedBallSequence: [
+        {
+          to: [-0.95, 0.045, -2.85],
+          apexHeight: -0.08,
+          flyEndU: 0.23,
+          bounceTo: [-1.75, 0.045, -8.35],
+          bounceEndU: 0.4,
+          bounceApex: 0.22,
+          bounces: 3,
+          trailColor: "#FACC15",
+          pickupActorId: "def-SS",
+          relayTo: [4.25, 0.72, -4.55],
+          relayReceiverId: "def-1B",
+          relayStartU: 0.5,
+          relayEndU: 0.69,
+          batterOut: true,
+          outsAfter: 1,
+          umpireCall: "OUT!",
+        },
+      ],
+    },
+  },
+
+  /** 21. 平飞球（LD） */
+  "glossary-batted-ld": {
+    cameraPos: [0, 7.0, 10.2],
+    cameraTarget: [0, 0.9, -6.2],
+    actors: [
+      ...createDefenseLineup("idle", false),
+      { ...BATTER_ACTOR, badge: undefined },
+    ],
+    ballArc: {
+      kind: "hit",
+      from: [0, 0.92, -4.25],
+      to: [-3.35, 1.48, -8.45],
+      apexHeight: 0.35,
+      duration: 2.0,
+      cycleDuration: 4.2,
+      battedBallSequence: [
+        {
+          to: [-3.35, 1.48, -8.45],
+          apexHeight: 0.35,
+          flyEndU: 0.5,
+          trailColor: "#10B981",
+          pickupActorId: "def-SS",
+          catchInAir: true,
+          jumpCatch: true,
+          outsAfter: 1,
+          umpireCall: "OUT!",
+        },
+      ],
+    },
+  },
+
+  /** 22. 高飞球（FB） */
+  "glossary-batted-fb": {
+    cameraPos: [0, 7.0, 10.2],
+    cameraTarget: [0, 0.9, -6.2],
+    actors: [
+      ...createDefenseLineup("idle", false),
+      { ...BATTER_ACTOR, badge: undefined },
+    ],
+    ballArc: {
+      kind: "hit",
+      from: [0, 0.92, -4.25],
+      to: [-5.4, 0.85, -13.4],
+      apexHeight: 8.2,
+      duration: 2.0,
+      cycleDuration: 4.2,
+      battedBallSequence: [
+        {
+          to: [-5.4, 0.85, -13.4],
+          apexHeight: 8.2,
+          flyEndU: 0.74,
+          trailColor: "#38BDF8",
+          pickupActorId: "def-LF",
+          catchInAir: true,
+          outsAfter: 1,
+          umpireCall: "OUT!",
+          backupMoves: {
+            "def-CF": [-3.0, 0, -14.8],
+          },
+        },
+      ],
+    },
+  },
+};
+
+export const BATTING_SCOREBOARDS: GlossaryScoreboardMap = {
+  "glossary-bunt": {
+    active: true,
+    balls: 0,
+    strikes: 1,
+    outs: 0,
+    inning: 7,
+    half: "TOP",
+    awayInnings: [0, 1, 0, 0, 0, 1, 0, 0, 0],
+    homeInnings: [1, 0, 0, 1, 0, 0, 0, 0, 0],
+  },
+  "glossary-grand-slam": {
+    active: true,
+    balls: 2,
+    strikes: 2,
+    outs: 1,
+    inning: 8,
+    half: "BOT",
+    awayInnings: [0, 2, 0, 0, 1, 0, 1, 0, 0],
+    homeInnings: [1, 0, 0, 0, 0, 0, 0, 0, 0],
+  },
+  "glossary-hit": {
+    active: true,
+    balls: 1,
+    strikes: 1,
+    outs: 0,
+    inning: 4,
+    half: "TOP",
+    awayInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    homeInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  },
+  "glossary-homerun": {
+    active: true,
+    balls: 2,
+    strikes: 1,
+    outs: 1,
+    inning: 5,
+    half: "TOP",
+    awayInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    homeInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  },
+  "glossary-batted-gb": {
+    active: true,
+    balls: 0,
+    strikes: 0,
+    outs: 0,
+    inning: 2,
+    half: "TOP",
+    awayInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    homeInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  },
+  "glossary-batted-ld": {
+    active: true,
+    balls: 0,
+    strikes: 0,
+    outs: 0,
+    inning: 2,
+    half: "TOP",
+    awayInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    homeInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  },
+  "glossary-batted-fb": {
+    active: true,
+    balls: 0,
+    strikes: 0,
+    outs: 0,
+    inning: 2,
+    half: "TOP",
+    awayInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    homeInnings: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  },
+};

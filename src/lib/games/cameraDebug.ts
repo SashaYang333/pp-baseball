@@ -28,6 +28,7 @@ let snapshot: CameraDebugSnapshot = {
 
 let updater: CameraUpdater | null = null;
 let resetter: CameraResetter | null = null;
+let activeOwnerToken: symbol | null = null;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -35,6 +36,7 @@ function emit() {
 }
 
 export function isCameraDebugQueryEnabled(): boolean {
+  if (process.env.NODE_ENV === "production") return false;
   if (typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("debug") === "1";
 }
@@ -47,6 +49,8 @@ export function registerCameraDebugController(opts: {
   onUpdate: CameraUpdater;
   onReset: CameraResetter;
 }) {
+  const ownerToken = Symbol("cameraDebugController");
+  activeOwnerToken = ownerToken;
   updater = opts.onUpdate;
   resetter = opts.onReset;
   snapshot = {
@@ -60,6 +64,8 @@ export function registerCameraDebugController(opts: {
   emit();
 
   return () => {
+    if (activeOwnerToken !== ownerToken) return;
+    activeOwnerToken = null;
     updater = null;
     resetter = null;
     snapshot = { ...snapshot, enabled: false };

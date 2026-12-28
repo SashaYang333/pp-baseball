@@ -1,0 +1,31 @@
+# ==============================================================================
+# 未完成 ICP 备案前的过渡 Caddyfile（仅监听容器内 8080 端口，不申请证书）
+#
+# 推荐用法：
+#   - 阿里云安全组只放行 22 端口，本机通过 SSH 隧道安全调试：
+#       ssh -L 3000:127.0.0.1:3000 -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root@你的ECS公网IP
+#     然后本机浏览器访问：
+#       http://localhost:3000  -> 生产容器 (app-prod)
+#       http://localhost:3001  -> 测试容器 (app-staging)
+#       http://localhost:3002  -> Umami 后台
+#   - 等 ICP 备案完成后，切回 deploy/Caddyfile 并放行 80/443 即可自动开启 HTTPS。
+# ==============================================================================
+
+:8080 {
+  encode zstd gzip
+
+  handle_path /u/script.js {
+    rewrite * /script.js
+    reverse_proxy umami:3000
+  }
+
+  handle_path /u/api/send {
+    request_body {
+      max_size 16KB
+    }
+    rewrite * /api/send
+    reverse_proxy umami:3000
+  }
+
+  reverse_proxy app-prod:3000
+}

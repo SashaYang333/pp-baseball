@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export interface BaseballLoadingProps {
   /** Controls visibility with a smooth opacity fade-out when set to false */
@@ -88,8 +88,20 @@ export function BaseballLoading({
   textClassName = "text-white/90",
 }: BaseballLoadingProps) {
   const [fadedOut, setFadedOut] = useState(false);
+  const [prevVisible, setPrevVisible] = useState(visible);
+  const gradId = useId();
+  const clipId = useId();
+
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) {
+      setFadedOut(false);
+    }
+  }
 
   if (!visible && fadedOut) return null;
+
+  const hasZClass = /\bz-/.test(className);
 
   return (
     <div
@@ -103,7 +115,7 @@ export function BaseballLoading({
       }}
       style={visible ? undefined : { animation: "game-fade-out 0.45s ease-out forwards" }}
       className={`pointer-events-none flex items-center justify-center ${
-        fill ? "absolute inset-0 z-0" : "py-8"
+        fill ? (hasZClass ? "absolute inset-0" : "absolute inset-0 z-0") : "py-8"
       } ${className}`}
     >
       <div className="flex flex-col items-center gap-3">
@@ -114,13 +126,13 @@ export function BaseballLoading({
         >
           <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
             <defs>
-              <radialGradient id="baseball-sphere-grad" cx="50%" cy="50%" r="50%">
+              <radialGradient id={gradId} cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#FFFFFF" />
                 <stop offset="55%" stopColor="#F7F3E9" />
                 <stop offset="85%" stopColor="#E6DDCA" />
                 <stop offset="100%" stopColor="#C9BEA6" />
               </radialGradient>
-              <clipPath id="baseball-sphere-clip">
+              <clipPath id={clipId}>
                 <circle cx="32" cy="32" r="28" />
               </clipPath>
             </defs>
@@ -130,12 +142,12 @@ export function BaseballLoading({
               cx="32"
               cy="32"
               r="28"
-              fill="url(#baseball-sphere-grad)"
+              fill={`url(#${gradId})`}
               stroke="#B5AA92"
               strokeWidth="0.9"
             />
 
-            <g clipPath="url(#baseball-sphere-clip)">
+            <g clipPath={`url(#${clipId})`}>
               {/* Subtle debossed seam grooves */}
               <path
                 d="M 12 8 C 22 20, 22 44, 12 56"

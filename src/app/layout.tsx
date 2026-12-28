@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import { ConditionalFooter } from "@/components/layout/ConditionalFooter";
 import { SITE_CONFIG } from "@/config";
 import "./globals.css";
@@ -14,6 +15,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: SITE_CONFIG.title,
   description: SITE_CONFIG.description,
@@ -21,6 +28,11 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const umamiWebsiteId = process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID?.trim();
+  const umamiScriptUrl =
+    process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL?.trim() || "/u/script.js";
+  const umamiDomains = process.env.NEXT_PUBLIC_UMAMI_DOMAINS?.trim() || undefined;
+
   return (
     <html
       lang="zh-CN"
@@ -29,6 +41,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <main className="flex-1">{children}</main>
         <ConditionalFooter />
+        {umamiWebsiteId ? (
+          <Script
+            src={umamiScriptUrl}
+            data-website-id={umamiWebsiteId}
+            data-domains={umamiDomains}
+            strategy="afterInteractive"
+          />
+        ) : null}
       </body>
     </html>
   );

@@ -152,6 +152,11 @@ export function BattingCanvas({
   const plateCueRef = useRef<THREE.Mesh | null>(null);
   const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const debugModeRef = useRef(false);
+
+  useEffect(() => {
+    debugModeRef.current = isCameraDebugQueryEnabled();
+  }, []);
 
   useEffect(() => {
     if (!tryGrabBatRef) return;
@@ -267,7 +272,7 @@ export function BattingCanvas({
       batObj.sweetRing.scale.setScalar(1);
       plateCue.visible = false;
 
-      const debugMode = isCameraDebugQueryEnabled();
+      const debugMode = debugModeRef.current;
       const preset = getBattingCameraPreset(containerRef.current?.clientWidth);
 
       // Helper to smoothly return camera to preset

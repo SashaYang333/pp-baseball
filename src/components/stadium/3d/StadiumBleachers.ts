@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { disposeObject3D } from "@/lib/three/dispose";
 import { createMatteMaterial } from "@/lib/three/materials";
 import {
   createBaseballPawn,
@@ -13,6 +14,7 @@ export interface BleacherSystem {
   triggerWave: () => void;
   setContinuousCheer: (active: boolean) => void;
   update: (elapsed: number) => void;
+  dispose: () => void;
 }
 
 interface BleacherSpectator {
@@ -60,6 +62,15 @@ export function createStadiumBleachers3D(): BleacherSystem {
     createMatteMaterial("#3B82F6", 0.6),
   ];
   const shadesMat = createMatteMaterial("#0F172A", 0.35);
+  const jerseyMatCache = new Map<string, THREE.MeshStandardMaterial>();
+  const getJerseyMat = (color: string) => {
+    let mat = jerseyMatCache.get(color);
+    if (!mat) {
+      mat = createMatteMaterial(color, 0.76);
+      jerseyMatCache.set(color, mat);
+    }
+    return mat;
+  };
 
   const buildStandSide = (side: -1 | 1) => {
     const stand = new THREE.Group();
@@ -101,7 +112,8 @@ export function createStadiumBleachers3D(): BleacherSystem {
         const jerseyColor = jerseyColors[(hash + seat * 3) % jerseyColors.length];
         const torsoMesh = rig.torsoGroup.children[0] as THREE.Mesh | undefined;
         if (torsoMesh && torsoMesh.material instanceof THREE.MeshStandardMaterial) {
-          torsoMesh.material = createMatteMaterial(jerseyColor, 0.76);
+          torsoMesh.material.dispose();
+          torsoMesh.material = getJerseyMat(jerseyColor);
         }
 
         // Add cheering props / sunglasses for visual variety
@@ -175,6 +187,19 @@ export function createStadiumBleachers3D(): BleacherSystem {
         s.rig.root.position.y = s.baseY;
         updatePawnAnimation(s.rig, elapsed, s.phase);
       }
+    },
+    dispose: () => {
+      disposeObject3D(group);
+      stickGeom.dispose();
+      flagPoleGeom.dispose();
+      flagClothGeom.dispose();
+      shadesGeom.dispose();
+      standMat.dispose();
+      trimMat.dispose();
+      shadesMat.dispose();
+      stickMats.forEach((m) => m.dispose());
+      jerseyMatCache.forEach((m) => m.dispose());
+      jerseyMatCache.clear();
     },
   };
 }

@@ -99,6 +99,31 @@ export function syncPitchDuelAndFielders(
           0.1 + 0.435 * s
         );
       }
+    } else if (flight.pitchSeqPitchStartU !== undefined && flight.pitchSeqPitchStartU >= 1) {
+      // Static pre-pitch set stance (no pitch delivered in this loop)
+      if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+      actor.rig.root.position.copy(actor.homePosition);
+      actor.rig.root.rotation.y = actor.homeRotationY;
+      actor.handBall.visible = true;
+    } else if (flight.kind === "throw-to-1b" && !flight.roundTrip && flight.pitchThrowPhase !== undefined) {
+      // Lightning jump-pivot pickoff throw to 1B: hold set facing home, snap spin to 1B, release & stay watching 1B
+      const releaseU = flight.pitchReleaseU ?? 0.28;
+      const turnStartU = Math.max(0.04, releaseU - 0.055);
+      const turnEndU = Math.max(turnStartU + 0.02, releaseU - 0.015);
+      const pickoffYaw = Math.atan2(4.12 - actor.homePosition.x, -4.54 - actor.homePosition.z);
+      if (u < turnStartU) {
+        if (actor.rig.pose !== "idle") setPawnPose(actor.rig, "idle");
+        actor.rig.root.position.copy(actor.homePosition);
+        actor.rig.root.rotation.y = actor.homeRotationY;
+        actor.handBall.visible = true;
+      } else {
+        const turnT = Math.min(1, (u - turnStartU) / Math.max(0.01, turnEndU - turnStartU));
+        const turnS = turnT * turnT * (3 - 2 * turnT);
+        actor.rig.root.position.copy(actor.homePosition);
+        actor.rig.root.rotation.y =
+          actor.homeRotationY + (pickoffYaw - actor.homeRotationY) * turnS;
+        applyThrowPose(actor, flight.pitchThrowPhase, 0.24, true);
+      }
     } else if (flight.pitchThrowPhase !== undefined) {
       applyThrowPose(actor, flight.pitchThrowPhase, 0.24, true);
       if (flight.kind === "caught-stealing") {
@@ -139,7 +164,10 @@ export function syncPitchDuelAndFielders(
   }
 
   if (actor.rig.role === "batter" && isBatSlide) {
-    if (runnerStartU !== undefined && u >= runnerStartU) {
+    if (flight.noBatterSwing) {
+      actor.rig.root.visible = true;
+      applyBatterSwingPose(actor.rig, 0);
+    } else if (runnerStartU !== undefined && u >= runnerStartU) {
       actor.rig.root.visible = false;
     } else {
       actor.rig.root.visible = true;
@@ -150,7 +178,39 @@ export function syncPitchDuelAndFielders(
   }
 
   if (actor.rig.role === "batter" && flight.kind === "caught-stealing") {
-    applyBatterSwingPose(actor.rig, 0);
+    if (flight.batterSwingMiss) {
+      const exitStartU = 0.42;
+      const sx = actor.homePosition.x;
+      const sy = actor.homePosition.y;
+      const sz = actor.homePosition.z;
+      const tx = -5.8;
+      const tz = 0.2;
+      const exitDist = Math.hypot(tx - sx, tz - sz);
+      const exitEndU = exitStartU + exitDist / (3.0 * flight.cycleDuration);
+      if (u < exitStartU) {
+        actor.rig.root.visible = true;
+        actor.rig.root.position.copy(actor.homePosition);
+        actor.rig.root.rotation.y = actor.homeRotationY;
+        if (actor.rig.batGroup) actor.rig.batGroup.visible = true;
+        const swingU = calcSwingU(u, flight.hitU, flight.cycleDuration);
+        applyBatterSwingPose(actor.rig, swingU);
+      } else if (u < exitEndU) {
+        actor.rig.root.visible = true;
+        if (actor.rig.batGroup) actor.rig.batGroup.visible = true;
+        const t = (u - exitStartU) / Math.max(0.01, exitEndU - exitStartU);
+        actor.rig.root.position.set(sx + (tx - sx) * t, sy * (1 - t), sz + (tz - sz) * t);
+        actor.rig.root.rotation.y = Math.atan2(tx - sx, tz - sz);
+        if (actor.rig.pose !== "run") setPawnPose(actor.rig, "run");
+        updatePawnAnimation(actor.rig, elapsed * 1.4, idx * 0.35);
+      } else {
+        actor.rig.root.visible = false;
+      }
+    } else {
+      actor.rig.root.visible = true;
+      actor.rig.root.position.copy(actor.homePosition);
+      actor.rig.root.rotation.y = actor.homeRotationY;
+      applyBatterSwingPose(actor.rig, 0);
+    }
     return;
   }
 
@@ -215,7 +275,42 @@ export function syncPitchDuelAndFielders(
 
     if (actor.id === "batter") {
       actor.rig.root.visible = true;
-      if (seqIdx === 0) {
+      if (seqIdx === 0 && flight.pitchSeqHitBatter) {
+        updateDroppedBatToss(actorDroppedBat, pitchU, 0.42, 0.94);
+        if (pitchU < 0.19) {
+          actor.rig.root.position.copy(actor.homePosition);
+          actor.rig.root.rotation.y = actor.homeRotationY;
+          applyBatterSwingPose(actor.rig, 0);
+        } else if (pitchU < 0.42) {
+          const recoil = Math.sin(((pitchU - 0.19) / 0.23) * Math.PI);
+          applyBatterSwingPose(actor.rig, 0);
+          actor.rig.root.position.set(
+            actor.homePosition.x - 0.18 * recoil,
+            actor.homePosition.y,
+            actor.homePosition.z
+          );
+          actor.rig.bodyPivot.rotation.z = 0.24 * recoil;
+        } else if (pitchU < 0.9) {
+          const rt = (pitchU - 0.42) / 0.48;
+          if (rt < 0.16) {
+            moveRunner(
+              [actor.homePosition.x, actor.homePosition.y, actor.homePosition.z],
+              [FIELD_COORDS.home.x, 0, FIELD_COORDS.home.z],
+              rt / 0.16
+            );
+          } else {
+            moveRunner(
+              [FIELD_COORDS.home.x, 0, FIELD_COORDS.home.z],
+              [FIELD_COORDS.first.x, 0, FIELD_COORDS.first.z],
+              (rt - 0.16) / 0.84
+            );
+          }
+        } else {
+          actor.rig.root.position.set(FIELD_COORDS.first.x, 0, FIELD_COORDS.first.z);
+          actor.rig.root.rotation.y = -Math.PI * 0.75;
+          setRunnerIdlePose(actor.rig);
+        }
+      } else if (seqIdx === 0) {
         updateDroppedBatToss(actorDroppedBat, pitchU, 0.3, 0.94);
         if (pitchU < 0.3) {
           actor.rig.root.position.copy(actor.homePosition);
@@ -412,6 +507,75 @@ export function syncPitchDuelAndFielders(
       actor.gloveBall.visible = false;
       actor.handBall.visible = false;
     }
+    return;
+  }
+
+  if (actor.rig.role === "catcher" && flight.catcherBlockInDirt) {
+    // Catcher drops onto knees & tilts chest forward to block a pitch in the dirt
+    const smooth = (t: number) => {
+      const c = Math.max(0, Math.min(1, t));
+      return c * c * (3 - 2 * c);
+    };
+    const dropStart = Math.max(0.02, flight.hitU - 0.08);
+    const dropEnd = flight.hitU + 0.02;
+    const riseStart = 0.84;
+    const riseEnd = 0.96;
+    const k =
+      u < dropStart
+        ? 0
+        : u < dropEnd
+          ? smooth((u - dropStart) / Math.max(0.01, dropEnd - dropStart))
+          : u < riseStart
+            ? 1
+            : u < riseEnd
+              ? 1 - smooth((u - riseStart) / Math.max(0.01, riseEnd - riseStart))
+              : 0;
+    const impactU = flight.flyEndU;
+    const impactRecoil =
+      u >= impactU && u <= impactU + 0.11
+        ? Math.sin(((u - impactU) / 0.11) * Math.PI) * 0.06
+        : 0;
+
+    setPawnPose(actor.rig, "action");
+    actor.rig.root.position.copy(actor.homePosition);
+    actor.rig.root.rotation.y = Math.PI;
+    // Stay flush on ground (y >= 0), gently compress kneeling posture & lean forward
+    actor.rig.bodyPivot.position.y = 0.015 * (1 - k);
+    actor.rig.torsoGroup.scale.set(
+      1.06 + 0.05 * k,
+      0.76 - 0.1 * k,
+      1.08 + 0.04 * k
+    );
+    actor.rig.torsoGroup.rotation.x = 0.16 + 0.16 * k + impactRecoil;
+    actor.rig.headGroup.position.set(0, 0.701 - 0.085 * k, 0.05 + 0.06 * k);
+    actor.rig.headGroup.rotation.x = -0.06 + 0.24 * k;
+    // Flip mitt upside-down (natural inward turn) slightly forward of chest protector
+    actor.rig.leftHandAnchor.position.set(
+      0.18 * (1 - k),
+      0.47 - 0.3 * k,
+      0.4 + 0.08 * k - impactRecoil * 0.35
+    );
+    actor.rig.leftHandAnchor.rotation.set(
+      0.04 - 0.26 * k,
+      -0.22 * (1 - k),
+      -Math.PI * k
+    );
+    actor.rig.rightHandAnchor.position.set(
+      -0.34 + 0.2 * k,
+      0.42 - 0.22 * k,
+      0.18 + 0.18 * k
+    );
+    actor.gloveBall.visible = false;
+    actor.handBall.visible = false;
+    return;
+  }
+
+  if (actor.rig.role === "catcher" && flight.kind === "throw-to-1b") {
+    if (actor.rig.pose !== "action") setPawnPose(actor.rig, "action");
+    actor.rig.root.position.copy(actor.homePosition);
+    actor.rig.root.rotation.y = Math.PI;
+    actor.gloveBall.visible = false;
+    actor.handBall.visible = false;
     return;
   }
 

@@ -5,6 +5,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Sparkles } from "lucide-react";
 import {
+  createSafeWebGLRenderer,
+  disposeObject3D,
+  disposeRenderer,
+} from "@/lib/three/dispose";
+import {
   PAWN_MODEL_HMR_KEY,
   createBaseball3D,
   createBaseballPawn,
@@ -35,9 +40,8 @@ export function ShowcaseCanvas({
   onSelectFocus,
 }: ShowcaseCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [screenLabels, setScreenLabels] = useState<
-    Array<{ id: string; x: number; y: number; visible: boolean }>
-  >([]);
+  const [webglError, setWebglError] = useState<string | null>(null);
+  const labelElsRef = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const cameraTargetRef = useRef<{ pos: THREE.Vector3; lookAt: THREE.Vector3 }>({
     pos: new THREE.Vector3(0, 3.25, 7.9),
@@ -46,6 +50,7 @@ export function ShowcaseCanvas({
   const resetTriggerRef = useRef(0);
   const poseRef = useRef<PawnPose>(pose);
   const modelsGroupRef = useRef<THREE.Group | null>(null);
+  const lastHmrRef = useRef<object | null>(null);
   const rigsRef = useRef<Array<{ rig: PawnRig; defaultActionPose: PawnPose }>>([]);
   const floatingPropsRef = useRef<
     Array<{ group: THREE.Group; baseRotY: number; baseY: number; phase: number }>
@@ -56,9 +61,7 @@ export function ShowcaseCanvas({
     const modelsGroup = modelsGroupRef.current;
     if (!modelsGroup) return;
 
-    while (modelsGroup.children.length > 0) {
-      modelsGroup.remove(modelsGroup.children[0]);
-    }
+    disposeObject3D(modelsGroup, { removeChildren: true });
 
     const rigs: Array<{ rig: PawnRig; defaultActionPose: PawnPose }> = [];
     const floatingProps: Array<{
@@ -234,10 +237,41 @@ export function ShowcaseCanvas({
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
     camera.position.copy(cameraTargetRef.current.pos);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: "high-performance",
-    });
+    let animId = 0;
+    let contextLost = false;
+
+    const animateRef: { fn: (() => void) | null } = { fn: null };
+    const safeRenderer = createSafeWebGLRenderer(
+      container,
+      {
+        antialias: true,
+        powerPreference: "high-performance",
+      },
+      {
+        onContextLost: () => {
+          contextLost = true;
+          cancelAnimationFrame(animId);
+          animId = 0;
+          setWebglError("3D 画面上下文已中断，正在等待恢复…");
+        },
+        onContextRestored: () => {
+          contextLost = false;
+          setWebglError(null);
+          if (!animId && animateRef.fn) {
+            animId = requestAnimationFrame(animateRef.fn);
+          }
+        },
+      }
+    );
+
+    if (!safeRenderer) {
+      const errRaf = requestAnimationFrame(() => {
+        setWebglError("当前浏览器环境暂不支持 WebGL 3D 渲染，请刷新或开启硬件加速。");
+      });
+      return () => cancelAnimationFrame(errRaf);
+    }
+
+    const { renderer, detachContextListeners } = safeRenderer;
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -307,14 +341,18 @@ export function ShowcaseCanvas({
     scene.add(modelsGroup);
     modelsGroupRef.current = modelsGroup;
 
+    lastHmrRef.current = PAWN_MODEL_HMR_KEY;
     rebuildModels(PAWN_MODEL_HMR_KEY);
 
     const startTimeMs = performance.now();
     const projVec = new THREE.Vector3();
     let frameCount = 0;
-    let animId = 0;
 
     const animate = () => {
+      if (contextLost) {
+        animId = 0;
+        return;
+      }
       animId = requestAnimationFrame(animate);
       const elapsed = (performance.now() - startTimeMs) * 0.001;
 
@@ -345,18 +383,29 @@ export function ShowcaseCanvas({
       if (frameCount % 2 === 0) {
         const w = container.clientWidth || width;
         const h = container.clientHeight || height;
-        const nextLabels = SHOWCASE_SLOTS.map((slot) => {
+        for (const slot of SHOWCASE_SLOTS) {
+          const el = labelElsRef.current[slot.id];
+          if (!el) continue;
           projVec.set(slot.x, -0.14, slot.z + 0.42);
           projVec.project(camera);
           const x = (projVec.x * 0.5 + 0.5) * w;
           const y = (-projVec.y * 0.5 + 0.5) * h;
           const visible = projVec.z < 1 && x > 20 && x < w - 20 && y > 20 && y < h - 10;
-          return { id: slot.id, x, y, visible };
-        });
-        setScreenLabels(nextLabels);
+          if (visible) {
+            el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, 0)`;
+            el.style.opacity = "1";
+            el.style.pointerEvents = "auto";
+            el.style.visibility = "visible";
+          } else {
+            el.style.opacity = "0";
+            el.style.pointerEvents = "none";
+            el.style.visibility = "hidden";
+          }
+        }
       }
     };
-    animate();
+    animateRef.fn = animate;
+    animId = requestAnimationFrame(animate);
 
     const handleResize = () => {
       if (!container) return;
@@ -371,16 +420,22 @@ export function ShowcaseCanvas({
 
     return () => {
       modelsGroupRef.current = null;
+      lastHmrRef.current = null;
+      animateRef.fn = null;
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", handleResize);
+      detachContextListeners();
       controls.dispose();
-      renderer.dispose();
+      disposeObject3D(scene);
+      disposeRenderer(renderer, container);
     };
   }, [rebuildModels]);
 
   // Automatic WebGL 3D Hot-Reload (HMR) whenever character/prop modules change
   const hmrStamp = PAWN_MODEL_HMR_KEY;
   useEffect(() => {
+    if (Object.is(lastHmrRef.current, hmrStamp)) return;
+    lastHmrRef.current = hmrStamp;
     rebuildModels(hmrStamp);
   }, [rebuildModels, hmrStamp]);
 
@@ -388,21 +443,30 @@ export function ShowcaseCanvas({
     <div className="relative h-[480px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-[#F4F7FA] shadow-md sm:h-[540px]">
       <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
+      {webglError && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#F4F7FA]/95 px-6 text-center text-sm font-medium text-[#1D3557]">
+          {webglError}
+        </div>
+      )}
+
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {screenLabels.map((lbl) => {
-          if (!lbl.visible) return null;
-          const slot = SHOWCASE_SLOTS.find((s) => s.id === lbl.id);
-          if (!slot) return null;
+        {SHOWCASE_SLOTS.map((slot) => {
           const isSelected = focusedId === slot.id;
           return (
             <button
               key={slot.id}
+              ref={(el) => {
+                labelElsRef.current[slot.id] = el;
+                if (el && !el.dataset.initialized) {
+                  el.dataset.initialized = "1";
+                  el.style.opacity = "0";
+                  el.style.pointerEvents = "none";
+                  el.style.visibility = "hidden";
+                }
+              }}
               type="button"
               onClick={() => onSelectFocus(isSelected ? "all" : slot.id)}
-              style={{
-                transform: `translate(${lbl.x}px, ${lbl.y}px) translate(-50%, 0)`,
-              }}
-              className={`pointer-events-auto absolute top-0 left-0 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold whitespace-nowrap shadow-xs transition ${
+              className={`absolute top-0 left-0 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold whitespace-nowrap shadow-xs transition-colors ${
                 isSelected
                   ? "border-[#E63946] bg-[#1D3557] text-white"
                   : "border-slate-300/90 bg-white/95 text-[#1D3557] hover:border-[#1D3557]"

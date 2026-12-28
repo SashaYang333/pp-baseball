@@ -33,7 +33,7 @@ export const STRIKE_ZONE_CONFIG = {
 } as const;
 
 /**
- * 7 Pitch Types Physical & Visual Specs
+ * 11 Pitch Types Physical & Visual Specs
  */
 export const PITCH_PHYSICS_CONFIG: Record<PitchTypeId, PitchPhysicsSpec> = {
   "four-seam": {
@@ -303,7 +303,7 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
  * Shared Fullscreen Viewport Bounds
  */
 export const GAME_VIEWPORT_BOUNDS_CLASS =
-  "h-dvh max-h-screen min-h-[580px] w-full max-w-screen min-w-[360px] overflow-hidden";
+  "fixed inset-0 w-full overflow-hidden overscroll-none md:relative md:h-dvh md:max-h-screen md:min-h-[580px] md:max-w-screen md:min-w-[360px]";
 
 /**
  * Lobby Idle Preview Timing

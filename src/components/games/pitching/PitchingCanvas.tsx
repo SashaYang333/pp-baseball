@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { setPawnPose } from "@/components/characters/3d";
 import { RULE_ANIM_DEFAULTS } from "@/components/rules/3d/actorMotionPresets";
 import { applyBatterSwingPose, applyThrowPose } from "@/components/rules/3d/canvas/poses";
-import type { ActiveActorHandle } from "@/components/rules/3d/canvas/types";
+import { makePitcherActorView } from "@/components/shared/3d/spawnBaseballActor";
 import type { UmpireCallGesture } from "@/components/shared/3d/umpirePose";
 import {
   getPitchingCameraPreset,
@@ -169,10 +169,7 @@ export function PitchingCanvas({
         }
       }
 
-      const pitcherActor = {
-        rig: ctx.pitcher,
-        handBall: ctx.pitcherHandBall,
-      } as unknown as ActiveActorHandle;
+      const pitcherActor = makePitcherActorView(ctx.pitcher, ctx.pitcherHandBall);
       const catcherGloveBall = ctx.catcherGloveBall;
 
       // Show aim marker on strike-zone plane during intro/aiming/charging

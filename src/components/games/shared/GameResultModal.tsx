@@ -60,8 +60,8 @@ export function GameResultModal({
   const accentClass = isWon ? ACCENT_BY_GAME[gameId] : "from-rose-500 to-orange-500";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-slate-900/95 p-6 text-center text-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] backdrop-blur-sm">
+      <div className="max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl border border-white/15 bg-slate-900/95 p-6 text-center text-white shadow-2xl">
         <div
           className={`mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl ${
             isWon

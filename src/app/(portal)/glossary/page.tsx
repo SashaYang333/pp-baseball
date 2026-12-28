@@ -1,23 +1,14 @@
 import type { Metadata } from "next";
-import { ModulePlaceholder } from "@/components/common/ModulePlaceholder";
+import { GlossaryOverview } from "@/components/glossary/GlossaryOverview";
+import { getGlossaryPayload } from "@/lib/glossary/service";
 
 export const metadata: Metadata = {
-  title: "棒球术语",
-  description: "PP棒球常用棒球术语词典模块框架占位。",
+  title: "专业术语词典",
+  description:
+    "看懂棒球比赛必备的中文术语词典：覆盖赛制场地、投球判罚、打击、防守、跑垒与转播面板图解，搭配白话解释与 3D 球场演示。",
 };
 
-export default function GlossaryPage() {
-  return (
-    <ModulePlaceholder
-      badge="术语模块 · 框架占位"
-      title="棒球术语词典 (/glossary)"
-      description="本页面为术语板块框架占位，数据结构已预留在 src/data/glossary/，后续可按类别补充词条检索与速查卡片。"
-      sections={[
-        { title: "打击术语 (Batting)", note: "如安打、全垒打、牺牲打、长打率等（待补充）" },
-        { title: "投球术语 (Pitching)", note: "如好球带、四缝线直球、滑球、三振等（待补充）" },
-        { title: "守备术语 (Defense)", note: "如双杀、封杀、触杀、传球失误等（待补充）" },
-        { title: "跑垒与通用术语 (Baserunning)", note: "如盗垒、保送、满垒、延长局等（待补充）" },
-      ]}
-    />
-  );
+export default async function GlossaryPage() {
+  const payload = await getGlossaryPayload();
+  return <GlossaryOverview terms={payload.terms} overview={payload.overview} />;
 }

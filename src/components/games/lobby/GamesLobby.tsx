@@ -3,13 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, Volume2, VolumeX } from "lucide-react";
 import { DIFFICULTY_THEME, GAMES_CATALOG, GAME_VIEWPORT_BOUNDS_CLASS } from "@/config/games";
+import { trackUmamiEvent } from "@/lib/analytics/umami";
 import { gameSfx } from "@/lib/games/soundEffects";
 import type { Difficulty, GameId } from "@/lib/games/types";
-import { CameraDebugPanel } from "../shared/CameraDebugPanel";
 import { GameCanvasSkeleton } from "../shared/GameCanvasSkeleton";
+
+const CameraDebugPanel =
+  process.env.NODE_ENV !== "production"
+    ? dynamic(
+        () => import("../shared/CameraDebugPanel").then((mod) => mod.CameraDebugPanel),
+        { ssr: false }
+      )
+    : null;
 
 const LobbyPreviewCanvas = dynamic(
   () => import("./LobbyPreviewCanvas").then((mod) => mod.LobbyPreviewCanvas),
@@ -30,6 +38,7 @@ export function GamesLobby({
   initialDifficulty = "easy",
 }: GamesLobbyProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [selectedIndex, setSelectedIndex] = useState(() => {
     const idx = GAMES_CATALOG.findIndex((g) => g.id === initialGameId);
     return idx >= 0 ? idx : 0;
@@ -100,7 +109,7 @@ export function GamesLobby({
 
   return (
     <div
-      className={`relative ${GAME_VIEWPORT_BOUNDS_CLASS} bg-transparent text-slate-900 select-none`}
+      className={`${GAME_VIEWPORT_BOUNDS_CLASS} flex flex-col bg-transparent text-slate-900 select-none`}
     >
       {/* Live 3D Stadium Background */}
       <LobbyPreviewCanvas
@@ -110,8 +119,10 @@ export function GamesLobby({
       />
       <GameCanvasSkeleton visible={!sceneReady} />
 
-      {/* Camera Debug Panel (only active when ?debug=1) */}
-      <CameraDebugPanel />
+      {/* Camera Debug Panel (only active when ?debug=1 outside production) */}
+      {process.env.NODE_ENV !== "production" &&
+        searchParams.get("debug") === "1" &&
+        CameraDebugPanel && <CameraDebugPanel />}
 
       {/* Transparent black scrim for crisp contrast over sunny 3D stadium */}
       <div
@@ -120,7 +131,7 @@ export function GamesLobby({
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-transparent" />
 
       {/* Top Bar */}
-      <header className="relative z-20 flex items-center justify-between px-4 py-4 sm:px-8 sm:py-6">
+      <header className="relative z-20 flex shrink-0 items-center justify-between pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-4 pl-[max(1rem,env(safe-area-inset-left))] sm:px-8 sm:py-6">
         <button
           type="button"
           onClick={() => {
@@ -149,7 +160,7 @@ export function GamesLobby({
       </header>
 
       {/* Main PS5 Layout */}
-      <main className="relative z-20 flex h-[calc(100%-76px)] flex-col justify-between px-4 pb-6 pt-2 sm:px-10 sm:pb-10">
+      <main className="relative z-20 flex min-h-0 flex-1 flex-col justify-between pt-2 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] sm:px-10 sm:pb-10">
         {/* Top PS5 Horizontal Game Selector (Only Title + Subtitle) */}
         <div className="flex items-center gap-3 pb-2 pt-1 sm:justify-start">
           <button
@@ -223,6 +234,12 @@ export function GamesLobby({
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               href={`${activeGame.href}?difficulty=${difficulty}`}
+              onClick={() =>
+                trackUmamiEvent("game_lobby_click", {
+                  gameId: activeGame.id,
+                  difficulty,
+                })
+              }
               className="inline-flex items-center gap-2.5 rounded-full border border-amber-300/35 bg-gradient-to-r from-amber-500 to-orange-600 px-7 py-3.5 text-sm font-bold text-white shadow-[0_6px_20px_rgba(245,158,11,0.28)] transition hover:scale-[1.02] hover:from-amber-400 hover:to-orange-500 active:scale-[0.98] sm:text-base"
             >
               <Play className="h-4 w-4 fill-white" />

@@ -1,26 +1,16 @@
 import * as THREE from "three";
+import { disposeObject3D } from "@/lib/three/dispose";
 import { createMatteMaterial } from "@/lib/three/materials";
+import type { ScoreboardAnalyticsDisplay, ScoreboardCountState } from "@/types/baseball";
 
-export interface ScoreboardCountState {
-  active?: boolean; // false/omitted = powered-off standby screen
-  balls: number;    // 0..3 (3 green bulbs)
-  strikes: number;  // 0..2 (2 amber/yellow bulbs)
-  outs: number;     // 0..2 (2 red bulbs)
-  inning?: number;  // 1..9
-  half?: "TOP" | "BOT";
-  awayInnings?: number[];
-  homeInnings?: number[];
-  awayHits?: number;
-  homeHits?: number;
-  awayErrors?: number;
-  homeErrors?: number;
-}
+export type { ScoreboardAnalyticsDisplay, ScoreboardCountState };
 
 export interface StadiumScoreboardHandle {
   group: THREE.Group;
   setState: (state: ScoreboardCountState) => void;
   setHomeRunAnimation: (elapsed: number | null, isGrandSlam?: boolean) => void;
   setCelebrationBanner: (elapsed: number, mainText: string, subText: string) => void;
+  setAnalyticsDisplay: (display: ScoreboardAnalyticsDisplay | null) => void;
   dispose: () => void;
 }
 
@@ -531,6 +521,102 @@ export function createStadiumScoreboard3D(): StadiumScoreboardHandle {
     });
   };
 
+  const setAnalyticsDisplay = (display: ScoreboardAnalyticsDisplay | null) => {
+    if (!display) {
+      setState({ active: false, balls: 0, strikes: 0, outs: 0 });
+      return;
+    }
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const accent = display.accentColor ?? "#38BDF8";
+
+    const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+    bgGrad.addColorStop(0, "#081020");
+    bgGrad.addColorStop(0.55, "#0F1E38");
+    bgGrad.addColorStop(1, "#081020");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(20, 20, w - 40, h - 40);
+
+    // Top Header Bar
+    ctx.fillStyle = "#152542";
+    ctx.fillRect(36, 36, w - 72, 92);
+    ctx.fillStyle = accent;
+    ctx.fillRect(36, 36, 12, 92);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 36px monospace";
+    ctx.fillStyle = accent;
+    ctx.fillText(display.code, 72, 82);
+
+    const codeWidth = ctx.measureText(display.code).width;
+    ctx.font = "bold 40px system-ui, sans-serif";
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fillText(display.title, 96 + codeWidth, 82);
+
+    // Tier Pill on Top-Right
+    ctx.font = "bold 30px system-ui, sans-serif";
+    const tierW = Math.max(210, ctx.measureText(display.tierLabel).width + 56);
+    const tierX = w - 60 - tierW;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.fillRect(tierX, 52, tierW, 60);
+    ctx.strokeStyle = display.tierColor;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(tierX, 52, tierW, 60);
+    ctx.fillStyle = display.tierColor;
+    ctx.textAlign = "center";
+    ctx.fillText(display.tierLabel, tierX + tierW * 0.5, 83);
+
+    // Huge LED Numeric Readout
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 176px monospace";
+    ctx.shadowColor = display.tierColor;
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillText(display.valueText, w * 0.5, 282);
+    ctx.shadowBlur = 0;
+
+    // Formula Strip
+    ctx.fillStyle = "#0A1426";
+    ctx.fillRect(60, 404, w - 120, 74);
+    ctx.strokeStyle = "#1E3A5F";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(60, 404, w - 120, 74);
+    ctx.font = "bold 32px system-ui, monospace";
+    ctx.fillStyle = "#E2E8F0";
+    ctx.fillText(display.formulaText, w * 0.5, 442);
+
+    // Benchmark Footer
+    ctx.font = "bold 28px system-ui, sans-serif";
+    ctx.fillStyle = "#94A3B8";
+    ctx.fillText(display.benchmarkText, w * 0.5, 536);
+
+    texture.needsUpdate = true;
+
+    // Light bulbs softly reflect tier accent
+    ballBulbs.forEach((b) => {
+      b.mat.color.set("#22C55E");
+      b.mat.emissive.set("#22C55E");
+      b.mat.emissiveIntensity = 0.65;
+    });
+    strikeBulbs.forEach((b) => {
+      b.mat.color.set("#FACC15");
+      b.mat.emissive.set("#FACC15");
+      b.mat.emissiveIntensity = 0.65;
+    });
+    outBulbs.forEach((b) => {
+      b.mat.color.set("#EF4444");
+      b.mat.emissive.set("#EF4444");
+      b.mat.emissiveIntensity = 0.65;
+    });
+  };
+
   // Default off until a scoreboard-relevant slide or inspector turns it on
   setState({ active: false, balls: 0, strikes: 0, outs: 0 });
 
@@ -539,10 +625,10 @@ export function createStadiumScoreboard3D(): StadiumScoreboardHandle {
     setState,
     setHomeRunAnimation,
     setCelebrationBanner,
+    setAnalyticsDisplay,
     dispose: () => {
+      disposeObject3D(group);
       texture.dispose();
-      faceMat.dispose();
-      bulbGeom.dispose();
     },
   };
 }

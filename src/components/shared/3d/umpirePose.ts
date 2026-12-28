@@ -95,3 +95,20 @@ export function applyUmpireStrikeoutPose(rig: PawnRig, t01: number): void {
     rig.bodyPivot.rotation.set(-0.06 + 0.2 * Math.sin(ct * Math.PI), 0, 0);
   }
 }
+
+/**
+ * Infield Fly call: face the pop-up and point right arm straight skyward.
+ */
+export function applyUmpireInfieldFlyPose(
+  rig: PawnRig,
+  t01: number,
+  facingRad = Math.PI
+): void {
+  const s = smoothstep01(t01);
+  setPawnPose(rig, "idle");
+  rig.root.rotation.y = facingRad;
+  rig.bodyPivot.rotation.set(-0.06 * s, 0, 0);
+  rig.headGroup.rotation.set(-0.22 * s, 0, 0);
+  rig.rightHandAnchor.position.set(-0.36 + 0.08 * s, 0.35 + 0.78 * s, 0.1 + 0.08 * s);
+  rig.rightHandAnchor.rotation.set(-0.18 * s, 0, 0.12 * s);
+}
