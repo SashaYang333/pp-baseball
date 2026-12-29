@@ -63,9 +63,10 @@ describe("/api/admin/feedback", () => {
   });
 
   it("returns feedback list for valid Bearer or x-admin-secret header", async () => {
+    const sampleId = "550e8400-e29b-41d4-a716-446655440010";
     mockFindManyFeedback.mockResolvedValueOnce([
       {
-        id: BigInt(10),
+        id: sampleId,
         topic: "bug",
         message: "3D canvas issue",
         pagePath: "/rules",
@@ -94,15 +95,16 @@ describe("/api/admin/feedback", () => {
       items: Array<{ id: string; attachments: Array<{ url: string }> }>;
     };
     expect(data.count).toBe(1);
-    expect(data.items[0].id).toBe("10");
+    expect(data.items[0].id).toBe(sampleId);
     expect(data.items[0].attachments[0]?.url).toBe(
       "/api/admin/feedback/uploads/550e8400-e29b-41d4-a716-446655440000.png"
     );
   });
 
   it("updates feedback status on valid PATCH", async () => {
+    const sampleId = "550e8400-e29b-41d4-a716-446655440010";
     mockUpdateFeedback.mockResolvedValueOnce({
-      id: BigInt(10),
+      id: sampleId,
       status: "resolved",
       updatedAt: new Date("2026-12-27T02:00:00.000Z"),
     });
@@ -113,7 +115,7 @@ describe("/api/admin/feedback", () => {
         authorization: `Bearer ${TEST_ADMIN_SECRET}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ id: "10", status: "resolved" }),
+      body: JSON.stringify({ id: sampleId, status: "resolved" }),
     });
 
     const res = await PATCH(req);

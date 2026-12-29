@@ -83,6 +83,7 @@ export function GameShell({
         <div className="pointer-events-auto flex items-center gap-2">
           <Link
             href={backHref}
+            replace
             title="返回"
             aria-label="返回"
             className="inline-flex items-center justify-center rounded-full border border-white/20 bg-slate-900/55 p-2 text-white/90 backdrop-blur-md transition hover:bg-slate-900/75"

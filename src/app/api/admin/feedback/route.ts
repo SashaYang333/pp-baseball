@@ -8,7 +8,7 @@ import { FEEDBACK_STATUSES, type FeedbackStatus } from "@/lib/validation/feedbac
 const VALID_STATUS_SET = new Set<FeedbackStatus>(FEEDBACK_STATUSES);
 
 const updateStatusSchema = z.object({
-  id: z.string().regex(/^\d+$/, "Invalid feedback id"),
+  id: z.string().uuid("Invalid feedback id"),
   status: z.enum(FEEDBACK_STATUSES),
 });
 
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       {
         count: rows.length,
         items: rows.map((row) => ({
-          id: row.id.toString(),
+          id: row.id,
           topic: row.topic,
           message: row.message,
           pagePath: row.pagePath,
@@ -105,7 +105,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const prisma = getPrismaClient();
     const updated = await prisma.feedbackMessage.update({
-      where: { id: BigInt(parsed.data.id) },
+      where: { id: parsed.data.id },
       data: { status: parsed.data.status },
       select: { id: true, status: true, updatedAt: true },
     });
@@ -113,7 +113,7 @@ export async function PATCH(request: NextRequest) {
     return Response.json(
       {
         ok: true,
-        id: updated.id.toString(),
+        id: updated.id,
         status: updated.status,
         updatedAt: updated.updatedAt.toISOString(),
       },

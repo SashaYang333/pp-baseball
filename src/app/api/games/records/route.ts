@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const prisma = getPrismaClient();
-    const created = await prisma.gameRecord.create({
+    await prisma.gameRecord.create({
       data: {
         gameId: parsed.data.gameId,
         difficulty: parsed.data.difficulty,
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     });
 
     return Response.json(
-      { ok: true, id: created.id.toString() },
+      { ok: true },
       {
         status: 201,
         headers: { "Cache-Control": "no-store" },

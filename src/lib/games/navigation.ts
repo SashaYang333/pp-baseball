@@ -37,3 +37,25 @@ export function resolveGameBackHref(
 
   return "/games";
 }
+
+/**
+ * Resolves the back-navigation target for the games lobby itself.
+ * Prevents history ping-pong loops between `/games` and `/games/*` by never using `router.back()`
+ * and rejecting any `/games` target in `from`.
+ */
+export function resolveLobbyBackHref(fromParam?: string | null): string {
+  const normalizedFrom = fromParam?.trim();
+  if (!normalizedFrom || !isSafeInternalPath(normalizedFrom)) {
+    return "/";
+  }
+
+  try {
+    const pathname = new URL(normalizedFrom, SAFE_BASE_ORIGIN).pathname;
+    if (pathname === "/games" || pathname.startsWith("/games/")) {
+      return "/";
+    }
+    return normalizedFrom;
+  } catch {
+    return "/";
+  }
+}

@@ -123,8 +123,10 @@ describe("POST /api/feedback", () => {
     expect(mockCreateFeedback).not.toHaveBeenCalled();
   });
 
-  it("persists valid JSON feedback to PostgreSQL and returns 201", async () => {
-    mockCreateFeedback.mockResolvedValueOnce({ id: BigInt(42) });
+  it("persists valid JSON feedback to PostgreSQL and returns 201 without exposing internal id", async () => {
+    mockCreateFeedback.mockResolvedValueOnce({
+      id: "550e8400-e29b-41d4-a716-446655440001",
+    });
 
     const res = await POST(
       makeJsonFeedbackRequest(
@@ -139,17 +141,16 @@ describe("POST /api/feedback", () => {
     );
 
     expect(res.status).toBe(201);
-    const json = (await res.json()) as {
-      ok: boolean;
-      id: string;
-      attachmentCount: number;
-    };
-    expect(json).toEqual({ ok: true, id: "42", attachmentCount: 0 });
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(json).toEqual({ ok: true, attachmentCount: 0 });
+    expect("id" in json).toBe(false);
     expect(mockCreateFeedback).toHaveBeenCalledTimes(1);
   });
 
   it("accepts multipart feedback with valid screenshot images (up to 9)", async () => {
-    mockCreateFeedback.mockResolvedValueOnce({ id: BigInt(55) });
+    mockCreateFeedback.mockResolvedValueOnce({
+      id: "550e8400-e29b-41d4-a716-446655440002",
+    });
     const img1 = new File([VALID_PNG_BYTES], "shot1.png", { type: "image/png" });
     const img2 = new File([VALID_PNG_BYTES], "shot2.png", { type: "image/png" });
 
@@ -166,12 +167,9 @@ describe("POST /api/feedback", () => {
     );
 
     expect(res.status).toBe(201);
-    const json = (await res.json()) as {
-      ok: boolean;
-      id: string;
-      attachmentCount: number;
-    };
-    expect(json).toEqual({ ok: true, id: "55", attachmentCount: 2 });
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(json).toEqual({ ok: true, attachmentCount: 2 });
+    expect("id" in json).toBe(false);
     expect(mockCreateFeedback).toHaveBeenCalledTimes(1);
   });
 
@@ -226,7 +224,9 @@ describe("POST /api/feedback", () => {
   });
 
   it("rate limits excessive feedback requests from the same IP", async () => {
-    mockCreateFeedback.mockResolvedValue({ id: BigInt(1) });
+    mockCreateFeedback.mockResolvedValue({
+      id: "550e8400-e29b-41d4-a716-446655440003",
+    });
     const ip = "203.0.113.99";
 
     for (let i = 0; i < 8; i += 1) {

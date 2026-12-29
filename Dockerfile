@@ -10,10 +10,9 @@ WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY prisma ./prisma
-COPY prisma.config.ts ./
 
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+  pnpm install --frozen-lockfile
 
 # ==============================================================================
 # Stage 2: Offline Next.js standalone build (builder ONLY sets SKIP_DB_PREBUILD=true)
@@ -44,7 +43,8 @@ ENV NEXT_PUBLIC_UMAMI_DOMAINS=${NEXT_PUBLIC_UMAMI_DOMAINS}
 ENV SKIP_DB_PREBUILD=true
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN pnpm exec prisma generate && pnpm build
+RUN --mount=type=cache,id=nextjs,target=/app/.next/cache \
+  pnpm exec prisma generate && pnpm build
 
 # ==============================================================================
 # Stage 3: Minimal Prisma CLI layer for 100% offline `prisma migrate deploy` on ECS

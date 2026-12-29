@@ -159,7 +159,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const prisma = getPrismaClient();
-    const created = await prisma.feedbackMessage.create({
+    await prisma.feedbackMessage.create({
       data: {
         topic: parsed.data.topic,
         message: parsed.data.message,
@@ -177,7 +177,6 @@ export async function POST(request: NextRequest) {
     return Response.json(
       {
         ok: true,
-        id: created.id.toString(),
         attachmentCount: savedAttachments.length,
       },
       {

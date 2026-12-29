@@ -51,7 +51,8 @@ jobs:
           pnpm typecheck
           pnpm test
 
-      - name: Verify offline Next.js standalone build (SKIP_DB_PREBUILD=true)
+      - name: Verify offline Next.js standalone build (PR only; push runs inside Docker builder)
+        if: github.event_name == 'pull_request'
         env:
           SKIP_DB_PREBUILD: "true"
           NEXT_TELEMETRY_DISABLED: "1"

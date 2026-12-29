@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveGameBackHref } from "../navigation";
+import { resolveGameBackHref, resolveLobbyBackHref } from "../navigation";
 
 describe("resolveGameBackHref", () => {
   it("accepts safe internal relative paths", () => {
@@ -62,5 +62,29 @@ describe("resolveGameBackHref", () => {
   it("ignores unknown gameId and falls back to /games", () => {
     expect(resolveGameBackHref(null, "unknown-game", "hard")).toBe("/games");
     expect(resolveGameBackHref("", undefined, "easy")).toBe("/games");
+  });
+});
+
+describe("resolveLobbyBackHref", () => {
+  it("defaults to / when fromParam is absent or unsafe", () => {
+    expect(resolveLobbyBackHref(null)).toBe("/");
+    expect(resolveLobbyBackHref(undefined)).toBe("/");
+    expect(resolveLobbyBackHref("")).toBe("/");
+    expect(resolveLobbyBackHref("//evil.com")).toBe("/");
+    expect(resolveLobbyBackHref("https://evil.com/rules")).toBe("/");
+  });
+
+  it("rejects /games and /games/* targets to prevent lobby back loops", () => {
+    expect(resolveLobbyBackHref("/games")).toBe("/");
+    expect(resolveLobbyBackHref("/games?game=umpire")).toBe("/");
+    expect(resolveLobbyBackHref("/games/umpire")).toBe("/");
+    expect(resolveLobbyBackHref("/games/batting?difficulty=hard")).toBe("/");
+  });
+
+  it("preserves safe non-games internal paths", () => {
+    expect(resolveLobbyBackHref("/rules")).toBe("/rules");
+    expect(resolveLobbyBackHref("/glossary/strike-zone#top")).toBe(
+      "/glossary/strike-zone#top",
+    );
   });
 });

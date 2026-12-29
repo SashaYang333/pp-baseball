@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, Volume2, VolumeX } from "lucide-react";
 import { DIFFICULTY_THEME, GAMES_CATALOG, GAME_VIEWPORT_BOUNDS_CLASS } from "@/config/games";
 import { trackUmamiEvent } from "@/lib/analytics/umami";
+import { resolveLobbyBackHref } from "@/lib/games/navigation";
 import { gameSfx } from "@/lib/games/soundEffects";
 import type { Difficulty, GameId } from "@/lib/games/types";
 import { GameCanvasSkeleton } from "../shared/GameCanvasSkeleton";
@@ -37,8 +38,8 @@ export function GamesLobby({
   initialGameId = "umpire",
   initialDifficulty = "easy",
 }: GamesLobbyProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
+  const lobbyBackHref = resolveLobbyBackHref(searchParams.get("from"));
   const [selectedIndex, setSelectedIndex] = useState(() => {
     const idx = GAMES_CATALOG.findIndex((g) => g.id === initialGameId);
     return idx >= 0 ? idx : 0;
@@ -132,20 +133,13 @@ export function GamesLobby({
 
       {/* Top Bar */}
       <header className="relative z-20 flex shrink-0 items-center justify-between pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-4 pl-[max(1rem,env(safe-area-inset-left))] sm:px-8 sm:py-6">
-        <button
-          type="button"
-          onClick={() => {
-            if (window.history.length > 1) {
-              router.back();
-            } else {
-              router.push("/");
-            }
-          }}
+        <Link
+          href={lobbyBackHref}
           className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-slate-900/50 px-4 py-2 text-xs font-semibold text-white/95 backdrop-blur-md transition hover:bg-slate-900/70 sm:text-sm"
         >
-          <ArrowLeft className="h-4 w-4" />
-          <span>返回</span>
-        </button>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>{lobbyBackHref === "/" ? "返回首页" : "返回"}</span>
+        </Link>
 
         <div className="flex items-center gap-3">
           <button

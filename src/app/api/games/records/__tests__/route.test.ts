@@ -64,8 +64,9 @@ describe("POST /api/games/records", () => {
     );
 
     expect(res.status).toBe(201);
-    const json = (await res.json()) as { ok: boolean; id: string };
-    expect(json).toEqual({ ok: true, id: "7" });
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(json).toEqual({ ok: true });
+    expect("id" in json).toBe(false);
     expect(mockCreateGameRecord).toHaveBeenCalledTimes(1);
   });
 });

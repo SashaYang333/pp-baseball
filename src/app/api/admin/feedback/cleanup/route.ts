@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
     });
 
     const targetRecords: Array<{
-      id: bigint;
+      id: string;
       attachments: ReturnType<typeof parseFeedbackAttachments>;
     }> = [];
     let totalFiles = 0;
