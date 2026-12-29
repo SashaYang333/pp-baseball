@@ -2,9 +2,9 @@ name: CI & Deploy to Aliyun ECS
 
 on:
   pull_request:
-    branches: [main, staging]
+    branches: [main, test, staging]
   push:
-    branches: [main, staging]
+    branches: [main, test, staging]
   workflow_dispatch:
     inputs:
       target_env:

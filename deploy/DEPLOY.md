@@ -67,7 +67,7 @@ chmod 600 .env.infra .env.prod .env.staging
 | `NEXT_PUBLIC_UMAMI_SCRIPT_URL` | `/u/script.js` |
 | `NEXT_PUBLIC_ENABLE_QUIZ` | `false`（待实战题库上线时改 `true`） |
 
-推送 `staging` 分支 → 自动部署测试容器；合并到 `main` 分支 → 自动部署生产容器、执行 `prisma migrate deploy`、探活 `/api/health` 并自动立即刷新术语缓存！
+推送 `test`（或 `staging`）分支 → 自动部署测试容器（`app-staging`）；合并到 `main` 分支 → 自动部署生产容器、执行 `prisma migrate deploy`、探活 `/api/health` 并自动立即刷新术语缓存！
 
 ## 5. 未备案前调试 & 备案后切 HTTPS
 * **未备案前**：本机执行：
