@@ -21,12 +21,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Lint, Typecheck, Test & Offline Build
+  ci-and-deploy:
+    name: Verify, Build & Deploy to ECS
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Resolve target environment
+        id: target
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TARGET_ENV="${{ inputs.target_env }}"
+          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            TARGET_ENV="pr"
+          elif [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            TARGET_ENV="prod"
+          else
+            TARGET_ENV="staging"
+          fi
+          SHORT_SHA="${GITHUB_SHA::12}"
+          echo "env=${TARGET_ENV}" >> "$GITHUB_OUTPUT"
+          echo "sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -51,38 +68,67 @@ jobs:
           pnpm typecheck
           pnpm test
 
-      - name: Verify offline Next.js standalone build (PR only; push runs inside Docker builder)
-        if: github.event_name == 'pull_request'
+      - name: Cache Next.js build output
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ steps.target.outputs.env }}-${{ hashFiles('pnpm-lock.yaml', 'next.config.*') }}-${{ github.sha }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ steps.target.outputs.env }}-${{ hashFiles('pnpm-lock.yaml', 'next.config.*') }}-
+            nextjs-${{ runner.os }}-${{ steps.target.outputs.env }}-
+
+      - name: Build Next.js standalone app
+        shell: bash
         env:
+          # Hard spec invariant: ONLY build step enables SKIP_DB_PREBUILD=true
           SKIP_DB_PREBUILD: "true"
           NEXT_TELEMETRY_DISABLED: "1"
-        run: pnpm build
+          TARGET_ENV: ${{ steps.target.outputs.env }}
+          NEXT_PUBLIC_ENABLE_QUIZ: ${{ vars.NEXT_PUBLIC_ENABLE_QUIZ || 'false' }}
+          NEXT_PUBLIC_UMAMI_SCRIPT_URL: ${{ vars.NEXT_PUBLIC_UMAMI_SCRIPT_URL || '/u/script.js' }}
+          PROD_SITE_URL: ${{ vars.PROD_SITE_URL }}
+          STAGING_SITE_URL: ${{ vars.STAGING_SITE_URL }}
+          PROD_UMAMI_WEBSITE_ID: ${{ vars.PROD_UMAMI_WEBSITE_ID }}
+          STAGING_UMAMI_WEBSITE_ID: ${{ vars.STAGING_UMAMI_WEBSITE_ID }}
+          PROD_UMAMI_DOMAINS: ${{ vars.PROD_UMAMI_DOMAINS }}
+        run: |
+          set -euo pipefail
+          if [[ "${TARGET_ENV}" == "prod" ]]; then
+            export NEXT_PUBLIC_SITE_URL="${PROD_SITE_URL}"
+            export NEXT_PUBLIC_UMAMI_WEBSITE_ID="${PROD_UMAMI_WEBSITE_ID}"
+            export NEXT_PUBLIC_UMAMI_DOMAINS="${PROD_UMAMI_DOMAINS}"
+          elif [[ "${TARGET_ENV}" == "staging" ]]; then
+            export NEXT_PUBLIC_SITE_URL="${STAGING_SITE_URL}"
+            export NEXT_PUBLIC_UMAMI_WEBSITE_ID="${STAGING_UMAMI_WEBSITE_ID}"
+            export NEXT_PUBLIC_UMAMI_DOMAINS=""
+          else
+            export NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+            export NEXT_PUBLIC_UMAMI_WEBSITE_ID=""
+            export NEXT_PUBLIC_UMAMI_DOMAINS=""
+          fi
+          pnpm build
 
-  build-and-deploy:
-    name: Build Docker Image & Deploy to ECS
-    needs: verify
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Resolve target environment
-        id: target
+      - name: Prepare minimal Docker build context
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            TARGET_ENV="${{ inputs.target_env }}"
-          elif [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-            TARGET_ENV="prod"
-          else
-            TARGET_ENV="staging"
-          fi
-          SHORT_SHA="${GITHUB_SHA::12}"
-          echo "env=${TARGET_ENV}" >> "$GITHUB_OUTPUT"
-          echo "sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          CTX="${RUNNER_TEMP}/docker-context"
+          rm -rf "${CTX}"
+          mkdir -p "${CTX}/standalone-deps" "${CTX}/standalone-app"
+          cp -a prisma "${CTX}/prisma"
+          cp -a prisma.config.ts "${CTX}/prisma.config.ts"
+          cp -a public "${CTX}/public"
+          cp -a .next/static "${CTX}/static"
+          mv .next/standalone/node_modules "${CTX}/standalone-deps/node_modules"
+          cp -a .next/standalone/. "${CTX}/standalone-app/"
+          # Normalize mtimes on low-frequency layers so BuildKit and ACR deduplicate reliably
+          find "${CTX}/prisma" "${CTX}/public" "${CTX}/standalone-deps" \
+            -exec touch -h -d '2020-01-01T00:00:00Z' {} +
+          touch -d '2020-01-01T00:00:00Z' "${CTX}/prisma.config.ts"
 
       - name: Log in to Aliyun Container Registry (ACR)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: docker/login-action@v3
         with:
           registry: ${{ secrets.ACR_REGISTRY }}
@@ -90,28 +136,27 @@ jobs:
           password: ${{ secrets.ACR_PASSWORD }}
 
       - name: Set up Docker Buildx
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: docker/setup-buildx-action@v3
 
       - name: Build and push Docker image
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ${{ runner.temp }}/docker-context
+          file: ./Dockerfile
+          target: runner-prebuilt
           push: true
           provenance: false
           sbom: false
           tags: |
             ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/ppbaseball:${{ steps.target.outputs.env }}-${{ steps.target.outputs.sha }}
             ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/ppbaseball:${{ steps.target.outputs.env }}-latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          build-args: |
-            NEXT_PUBLIC_ENABLE_QUIZ=${{ vars.NEXT_PUBLIC_ENABLE_QUIZ || 'false' }}
-            NEXT_PUBLIC_SITE_URL=${{ steps.target.outputs.env == 'prod' && vars.PROD_SITE_URL || vars.STAGING_SITE_URL }}
-            NEXT_PUBLIC_UMAMI_WEBSITE_ID=${{ steps.target.outputs.env == 'prod' && vars.PROD_UMAMI_WEBSITE_ID || vars.STAGING_UMAMI_WEBSITE_ID }}
-            NEXT_PUBLIC_UMAMI_SCRIPT_URL=${{ vars.NEXT_PUBLIC_UMAMI_SCRIPT_URL || '/u/script.js' }}
-            NEXT_PUBLIC_UMAMI_DOMAINS=${{ steps.target.outputs.env == 'prod' && vars.PROD_UMAMI_DOMAINS || '' }}
+          cache-from: type=gha,scope=pp-baseball-prebuilt
+          cache-to: type=gha,mode=min,scope=pp-baseball-prebuilt
 
       - name: Sync compose and deploy configs to ECS
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           ECS_SSH_PRIVATE_KEY: ${{ secrets.ECS_SSH_PRIVATE_KEY }}
@@ -130,6 +175,7 @@ jobs:
             docker-compose.yml deploy "${ECS_USER}@${ECS_HOST}:/opt/ppbaseball/"
 
       - name: Deploy updated image to Hangzhou ECS via SSH
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.ECS_HOST }}

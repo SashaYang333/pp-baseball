@@ -129,12 +129,12 @@ services:
       STAGING_DOMAIN: ${STAGING_DOMAIN:-staging.localhost}
       UMAMI_DOMAIN: ${UMAMI_DOMAIN:-stats.localhost}
       ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
-      STAGING_BASIC_AUTH_HASH: ${STAGING_BASIC_AUTH_HASH:-}
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
       - "8080:8080"
+      - "8081:8081"
     volumes:
       # 未完成 ICP 备案前，可在 .env.infra 将 CADDYFILE_PATH 设为 ./deploy/Caddyfile.pre-icp
       - ${CADDYFILE_PATH:-./deploy/Caddyfile}:/etc/caddy/Caddyfile:ro

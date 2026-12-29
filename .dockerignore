@@ -1,5 +1,7 @@
 .git
 .gitignore
+.github
+.agents
 .next
 out
 node_modules
@@ -11,4 +13,11 @@ pnpm-debug.log*
 .DS_Store
 coverage
 tsconfig.tsbuildinfo
-deploy/backups
+tsconfig.vitest.tsbuildinfo
+deploy
+docs
+scripts
+docker-compose*.yml
+*.md
+**/*.test.ts
+**/*.test.tsx
