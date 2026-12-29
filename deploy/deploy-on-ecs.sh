@@ -101,6 +101,11 @@ curl -fsS -X POST "http://127.0.0.1:${APP_PORT}/api/glossary/revalidate" \
   -d '{"immediate":true}'
 echo ""
 
+if docker ps --format '{{.Names}}' | grep -qx "pp-baseball-caddy"; then
+  echo "[deploy] Reloading Caddy config..."
+  docker exec pp-baseball-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null || true
+fi
+
 echo "[deploy] Pruning dangling Docker images to protect 40G disk..."
 docker image prune -f >/dev/null || true
 

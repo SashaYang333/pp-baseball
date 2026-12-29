@@ -111,6 +111,24 @@ jobs:
             NEXT_PUBLIC_UMAMI_SCRIPT_URL=${{ vars.NEXT_PUBLIC_UMAMI_SCRIPT_URL || '/u/script.js' }}
             NEXT_PUBLIC_UMAMI_DOMAINS=${{ steps.target.outputs.env == 'prod' && vars.PROD_UMAMI_DOMAINS || '' }}
 
+      - name: Sync compose and deploy configs to ECS
+        shell: bash
+        env:
+          ECS_SSH_PRIVATE_KEY: ${{ secrets.ECS_SSH_PRIVATE_KEY }}
+          ECS_HOST: ${{ secrets.ECS_HOST }}
+          ECS_SSH_PORT: ${{ secrets.ECS_SSH_PORT || '22' }}
+          ECS_USER: ${{ secrets.ECS_USER }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          trap 'rm -f ~/.ssh/deploy_key' EXIT
+          printf '%s\n' "$ECS_SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          sed -i 's/\r$//' docker-compose.yml deploy/*.sh deploy/postgres/*.sh deploy/Caddyfile* deploy/*.example
+          chmod +x deploy/*.sh deploy/postgres/*.sh
+          scp -i ~/.ssh/deploy_key -P "$ECS_SSH_PORT" -o StrictHostKeyChecking=no -r \
+            docker-compose.yml deploy "${ECS_USER}@${ECS_HOST}:/opt/ppbaseball/"
+
       - name: Deploy updated image to Hangzhou ECS via SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
