@@ -68,7 +68,7 @@ export const BASICS_COMIC_SLIDES: ComicSlide[] = [
       "！",
     ],
     highlight:
-      "太远的位置很难一次传回本垒，通常需要队友转传一次（大牛除外）。\n球场上很少有这种飞毛腿，跑到一半球就被捡回来了怎么办？接着往下看 →",
+      "太远的位置很难一次传回本垒，通常需要队友[转传|cutoff-relay]一次（大牛除外）。\n球场上很少有这种飞毛腿，跑到一半球就被捡回来了怎么办？接着往下看 →",
   },
   {
     id: "three-bases",
@@ -115,7 +115,7 @@ export const BASICS_COMIC_SLIDES: ComicSlide[] = [
     badge: "09 · 阵营",
     title: "换上不同队服，正式开启两大阵营斗智斗勇",
     narration: [
-      "穿上战袍更好认：戴手套的是",
+      "穿一样的队服就是自己人，其中戴手套的是",
       { text: "「防守方」", tone: "defense" },
       "，戴头盔打击或冲刺的是",
       { text: "「进攻方」", tone: "offense" },
@@ -183,11 +183,18 @@ export const BASICS_COMIC_SLIDES: ComicSlide[] = [
     title: "9 局比总分！平分加赛，分差悬殊可提前下班",
     narration: [
       { text: "9 局打完", tone: "bold" },
-      "比总分，谁高谁赢！打平就进",
-      { text: "“延长赛”", tone: "bold" },
-      "；分差太悬殊时，裁判也能按规则",
-      { text: "提前结束比赛", tone: "bold" },
-      "！",
+      "比总分，谁高谁赢！打平就进“延长赛”；分差太悬殊时，裁判也能按规则提前结束比赛！",
+    ],
+    highlight: [
+      "看记分牌：9 局结束，当前",
+      { text: "主队", tone: "defense" },
+      " ",
+      { text: "5 : 3", tone: "bold" },
+      " ",
+      { text: "客队", tone: "offense" },
+      "，",
+      { text: "主队获胜", tone: "bold" },
+      "！主审喊出「GAME SET!」，双方列队致意结束比赛。",
     ],
   },
   {

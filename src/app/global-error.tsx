@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { HOME_CONTENT_HREF } from "@/config";
 
 export default function GlobalError({
   error,
@@ -11,130 +12,174 @@ export default function GlobalError({
   retry: () => void;
 }) {
   useEffect(() => {
-    console.error("[GlobalError]", error);
+    if (process.env.NODE_ENV === "production") {
+      console.error("[GlobalError]", error);
+    }
   }, [error]);
-
-  const digest =
-    error instanceof Error && "digest" in error && typeof error.digest === "string"
-      ? error.digest
-      : null;
 
   return (
     <html lang="zh-CN">
       <body
         style={{
           margin: 0,
-          minHeight: "100vh",
+          minHeight: "100dvh",
           display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "24px",
+          flexDirection: "column",
           backgroundColor: "#FAF8F5",
           color: "#1D3557",
           fontFamily:
             '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif',
         }}
       >
-        <title>系统遇到意外错误 - PP棒球</title>
-        <main
+        <title>比赛先暂停一下 - PP棒球</title>
+
+        <header
           style={{
             width: "100%",
-            maxWidth: "460px",
-            borderRadius: "16px",
-            border: "1px solid rgba(29, 53, 87, 0.12)",
-            backgroundColor: "#FFFFFF",
-            padding: "32px 28px",
-            boxShadow: "0 16px 40px -16px rgba(29, 53, 87, 0.16)",
+            maxWidth: "1024px",
+            margin: "0 auto",
+            padding: "28px 24px 8px",
+            boxSizing: "border-box",
           }}
         >
-          <p
+          <Link
+            href={HOME_CONTENT_HREF}
             style={{
-              margin: 0,
-              fontSize: "12px",
-              fontWeight: 700,
-              letterSpacing: "0.06em",
-              color: "#C81E1E",
-            }}
-          >
-            SYSTEM ERROR
-          </p>
-          <h1
-            style={{
-              margin: "10px 0 0",
-              fontSize: "22px",
-              fontWeight: 700,
-              lineHeight: 1.3,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "10px",
               color: "#1D3557",
+              textDecoration: "none",
+              fontWeight: 700,
+              fontSize: "15px",
+              letterSpacing: "0.02em",
             }}
           >
-            页面加载遇到意外错误
-          </h1>
-          <p
-            style={{
-              margin: "12px 0 0",
-              fontSize: "14px",
-              lineHeight: 1.65,
-              color: "rgba(29, 53, 87, 0.72)",
-            }}
-          >
-            抱歉，当前页面发生了未预期的异常。你可以尝试重新加载，或返回首页继续浏览。
-          </p>
-          {digest && (
+            <span
+              aria-hidden="true"
+              style={{
+                display: "inline-block",
+                width: "10px",
+                height: "10px",
+                borderRadius: "9999px",
+                backgroundColor: "#C81E1E",
+              }}
+            />
+            <span>PP棒球</span>
+          </Link>
+        </header>
+
+        <main
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: "1024px",
+            margin: "0 auto",
+            padding: "40px 24px 64px",
+            boxSizing: "border-box",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "40px",
+          }}
+        >
+          <div style={{ flex: "1 1 320px", maxWidth: "440px" }}>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: "34px",
+                fontWeight: 600,
+                lineHeight: 1.25,
+                letterSpacing: "-0.02em",
+                color: "#1D3557",
+              }}
+            >
+              比赛先暂停一下
+            </h1>
+
             <p
               style={{
-                margin: "12px 0 0",
-                fontSize: "12px",
-                fontFamily: "monospace",
-                color: "rgba(29, 53, 87, 0.5)",
+                margin: "16px 0 0",
+                fontSize: "15px",
+                lineHeight: 1.7,
+                color: "rgba(29, 53, 87, 0.68)",
               }}
             >
-              错误编号：{digest}
+              这片场地正在整理中，请稍后再试，或者先去其他页面逛逛。
             </p>
-          )}
+
+            <div
+              style={{
+                marginTop: "32px",
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "12px",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => retry()}
+                style={{
+                  height: "44px",
+                  padding: "0 20px",
+                  borderRadius: "8px",
+                  border: "none",
+                  backgroundColor: "#C81E1E",
+                  color: "#FFFFFF",
+                  fontSize: "14px",
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                再试一次
+              </button>
+              <Link
+                href={HOME_CONTENT_HREF}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  height: "44px",
+                  padding: "0 20px",
+                  borderRadius: "8px",
+                  border: "1px solid rgba(29, 53, 87, 0.16)",
+                  backgroundColor: "rgba(255, 255, 255, 0.75)",
+                  color: "#1D3557",
+                  fontSize: "14px",
+                  fontWeight: 500,
+                  textDecoration: "none",
+                }}
+              >
+                返回首页
+              </Link>
+            </div>
+          </div>
+
           <div
             style={{
-              marginTop: "24px",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "12px",
+              flex: "1 1 320px",
+              maxWidth: "460px",
+              aspectRatio: "16 / 10",
+              borderRadius: "16px",
+              overflow: "hidden",
+              border: "1px solid rgba(29, 53, 87, 0.1)",
+              backgroundColor: "#F3F6FA",
+              boxShadow: "0 18px 45px -22px rgba(29, 53, 87, 0.22)",
             }}
           >
-            <button
-              type="button"
-              onClick={() => retry()}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/home/module-upcoming-mound.png"
+              alt="场地正在施工整理中"
               style={{
-                height: "40px",
-                padding: "0 18px",
-                borderRadius: "10px",
-                border: "none",
-                backgroundColor: "#C81E1E",
-                color: "#FFFFFF",
-                fontSize: "14px",
-                fontWeight: 600,
-                cursor: "pointer",
+                display: "block",
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                objectPosition: "center",
               }}
-            >
-              重新加载
-            </button>
-            <Link
-              href="/"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                height: "40px",
-                padding: "0 18px",
-                borderRadius: "10px",
-                border: "1px solid rgba(29, 53, 87, 0.16)",
-                backgroundColor: "#FAF8F5",
-                color: "#1D3557",
-                fontSize: "14px",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
-            >
-              返回首页
-            </Link>
+            />
           </div>
         </main>
       </body>

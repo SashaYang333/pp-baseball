@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { HelpCircle } from "lucide-react";
+import {
+  InlineGlossaryTermsProvider,
+  type InlineGlossaryEntry,
+} from "@/components/shared/InlineGlossaryText";
 import { BaseballLoading } from "@/components/ui/BaseballLoading";
 import { RulesHudDesktop } from "./RulesHudDesktop";
 import { RulesHudMobile } from "./RulesHudMobile";
@@ -32,9 +36,11 @@ const DevCameraRecorder =
 export function Rules3DExperience({
   initialSlideId,
   initialStep,
+  glossaryTerms = [],
 }: {
   initialSlideId?: string;
   initialStep?: string;
+  glossaryTerms?: readonly InlineGlossaryEntry[];
 }) {
   const [sceneReady, setSceneReady] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
@@ -50,7 +56,6 @@ export function Rules3DExperience({
   } = useRulesHudController({
     initialSlideId,
     initialStep,
-    disableKeyboardNav: isTourOpen,
   });
 
   // Auto-open onboarding tour once the 3D stadium has finished loading & rendering (expires after 1 month)
@@ -76,7 +81,8 @@ export function Rules3DExperience({
   }, [expandHud]);
 
   return (
-    <div className="fixed inset-0 flex w-full flex-col select-none overflow-hidden overscroll-none bg-sky-50 pt-[var(--site-topbar-offset)] md:relative md:block md:h-dvh md:min-h-[580px] md:pt-0">
+    <InlineGlossaryTermsProvider terms={glossaryTerms}>
+      <div className="fixed inset-0 flex w-full flex-col select-none overflow-hidden overscroll-none bg-sky-50 pt-[var(--site-topbar-offset)] md:relative md:block md:h-dvh md:min-h-[580px] md:pt-0">
       {/* 3D Stadium Viewport: fixed height on mobile (above spacer) so flipping slides never resizes 3D */}
       <div
         data-tour-id="stadium-3d"
@@ -158,5 +164,6 @@ export function Rules3DExperience({
       {/* First-visit / Replayable Step-by-Step Onboarding Spotlight Tour */}
       <RulesOnboardingTour open={isTourOpen} onClose={() => setIsTourOpen(false)} />
     </div>
+    </InlineGlossaryTermsProvider>
   );
 }

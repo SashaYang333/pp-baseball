@@ -33,7 +33,7 @@ export interface RulesHudViewProps {
   onPrev: () => void;
   onNext: () => void;
   onReplay: () => void;
-  onSelectChapter: (nextId: ComicChapterId) => void;
+  onSelectChapter: (nextId: ComicChapterId, target?: "first" | "last") => void;
 }
 
 const subscribePopState = (onStoreChange: () => void) => {
@@ -68,11 +68,9 @@ function resolveRuleLocation(
 export function useRulesHudController({
   initialSlideId,
   initialStep,
-  disableKeyboardNav = false,
 }: {
   initialSlideId?: string;
   initialStep?: string;
-  disableKeyboardNav?: boolean;
 }) {
   const initialLoc = resolveRuleLocation(initialSlideId, initialStep);
   const [chapterId, setChapterId] = useState<ComicChapterId>(initialLoc.chapterId);
@@ -103,11 +101,16 @@ export function useRulesHudController({
   const nextChapter = COMIC_CHAPTERS[chapterIndex + 1] ?? null;
 
   const handleSelectChapter = useCallback(
-    (nextId: ComicChapterId) => {
+    (nextId: ComicChapterId, target: "first" | "last" = "first") => {
       if (nextId === chapterId) return;
+      const targetChapter = COMIC_CHAPTERS.find((c) => c.id === nextId);
+      const nextIndex =
+        target === "last" && targetChapter
+          ? Math.max(0, targetChapter.slides.length - 1)
+          : 0;
       trackUmamiEvent("rules_chapter_select", { chapterId: nextId });
       setChapterId(nextId);
-      setSlideIndex(0);
+      setSlideIndex(nextIndex);
       setReplayTrigger((n) => n + 1);
     },
     [chapterId]
@@ -178,26 +181,6 @@ export function useRulesHudController({
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
-
-  useEffect(() => {
-    if (disableKeyboardNav) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (
-        el &&
-        (el.tagName === "INPUT" ||
-          el.tagName === "TEXTAREA" ||
-          el.tagName === "SELECT" ||
-          el.isContentEditable)
-      ) {
-        return;
-      }
-      if (e.key === "ArrowLeft") handlePrev();
-      if (e.key === "ArrowRight") handleNext();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [disableKeyboardNav, handlePrev, handleNext]);
 
   const stepLabel = `${slideIndex + 1}/${slides.length}`;
   const chapterName = `${chapterIndex + 1}. ${chapter.shortTitle.replace(/^\d+\s+/, "")}`;

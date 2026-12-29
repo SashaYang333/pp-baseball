@@ -29,6 +29,7 @@ export function RulesHudActionButtons({
     <>
       <button
         type="button"
+        data-tour-id="replay-btn"
         onClick={onReplay}
         className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1D3557] shadow-2xs transition hover:bg-slate-50 active:scale-95 md:px-2"
       >
@@ -37,26 +38,19 @@ export function RulesHudActionButtons({
       </button>
 
       <div data-tour-id="page-nav" className="inline-flex items-center gap-1.5 md:gap-1">
-        {isFirst && prevChapter ? (
-          <button
-            type="button"
-            onClick={() => onSelectChapter(prevChapter.id)}
-            className="inline-flex items-center gap-0.5 rounded-full border border-[#1D3557]/25 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-[#1D3557] shadow-2xs transition hover:bg-slate-200/80 active:scale-95 md:px-2"
-          >
-            <ChevronLeft className="h-3 w-3" />
-            <span>上一篇</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onPrev}
-            disabled={isFirst}
-            className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#1D3557] shadow-2xs transition hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 md:px-2"
-          >
-            <ChevronLeft className="h-3 w-3" />
-            <span>上一页</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={
+            isFirst && prevChapter
+              ? () => onSelectChapter(prevChapter.id, "last")
+              : onPrev
+          }
+          disabled={isFirst && !prevChapter}
+          className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#1D3557] shadow-2xs transition hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 md:px-2"
+        >
+          <ChevronLeft className="h-3 w-3" />
+          <span>上一页</span>
+        </button>
 
         {isLast && nextChapter ? (
           <button

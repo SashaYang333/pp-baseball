@@ -22,6 +22,7 @@ export function applyPitchSequenceSample(
   sample.pitchSeqIsStrike = seqStep.isStrike;
   sample.pitchSeqCall = seqStep.umpireCall;
   sample.pitchSeqStrikeoutCall = seqStep.strikeoutCall;
+  sample.pitchSeqFollowUpCall = seqStep.followUpCall;
   sample.pitchSeqBalls = seqStep.balls;
   sample.pitchSeqStrikes = seqStep.strikes;
   sample.pitchSeqOutsAfter = seqStep.outsAfter;

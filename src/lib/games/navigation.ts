@@ -1,3 +1,4 @@
+import { HOME_CONTENT_HREF } from "@/config/navigation";
 import type { Difficulty } from "@/lib/games/types";
 
 const SAFE_BASE_ORIGIN = "https://pp-baseball.invalid";
@@ -46,16 +47,23 @@ export function resolveGameBackHref(
 export function resolveLobbyBackHref(fromParam?: string | null): string {
   const normalizedFrom = fromParam?.trim();
   if (!normalizedFrom || !isSafeInternalPath(normalizedFrom)) {
-    return "/";
+    return HOME_CONTENT_HREF;
   }
 
   try {
-    const pathname = new URL(normalizedFrom, SAFE_BASE_ORIGIN).pathname;
-    if (pathname === "/games" || pathname.startsWith("/games/")) {
-      return "/";
+    const parsed = new URL(normalizedFrom, SAFE_BASE_ORIGIN);
+    if (
+      parsed.pathname === "/" &&
+      !parsed.search &&
+      !parsed.hash
+    ) {
+      return HOME_CONTENT_HREF;
+    }
+    if (parsed.pathname === "/games" || parsed.pathname.startsWith("/games/")) {
+      return HOME_CONTENT_HREF;
     }
     return normalizedFrom;
   } catch {
-    return "/";
+    return HOME_CONTENT_HREF;
   }
 }

@@ -5,7 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
-import { NAV_ITEMS, SITE_CONFIG } from "@/config";
+import {
+  HOME_CONTENT_HREF,
+  HOME_CONTENT_SECTION_ID,
+  NAV_ITEMS,
+  SITE_CONFIG,
+  isImmersivePortalRoute,
+} from "@/config";
 import { cn } from "@/lib/utils";
 
 const APPLE_EASE = [0.32, 0.72, 0, 1] as const;
@@ -22,9 +28,17 @@ export function SiteTopbarContent() {
     <>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6">
         <Link
-          href="/"
+          href={HOME_CONTENT_HREF}
           className="flex shrink-0 items-center"
-          onClick={() => setMobileOpen(false)}
+          onClick={(e) => {
+            setMobileOpen(false);
+            if (pathname === "/") {
+              e.preventDefault();
+              document
+                .getElementById(HOME_CONTENT_SECTION_ID)
+                ?.scrollIntoView({ behavior: "smooth" });
+            }
+          }}
         >
           <Image
             src="/images/pp-baseball-logo-bold.svg"
@@ -150,9 +164,7 @@ export function SiteTopbarContent() {
 
 export function Navbar() {
   const pathname = usePathname();
-  const isImmersivePage =
-    pathname?.startsWith("/rules") ||
-    pathname?.startsWith("/quiz/play");
+  const isImmersivePage = isImmersivePortalRoute(pathname);
 
   return (
     <header

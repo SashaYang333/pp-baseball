@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import {
   DEFAULT_TOUR_TTL_MS,
   SpotlightTour,
@@ -30,12 +30,33 @@ export function markRulesTourSeen(): void {
   rulesTourStorage.markSeen();
 }
 
+const DESKTOP_MEDIA_QUERY = "(min-width: 768px)";
+
+function subscribeDesktopMedia(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const mql = window.matchMedia(DESKTOP_MEDIA_QUERY);
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
+function getIsDesktopSnapshot(): boolean {
+  if (typeof window === "undefined") return true;
+  return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+}
+
+function getIsDesktopServerSnapshot(): boolean {
+  return true;
+}
+
 type TourTargetId =
   | "chapter-badge"
   | "step-progress"
   | "page-nav"
+  | "replay-btn"
+  | "collapse-btn"
   | "diamond-runner"
   | "slide-content"
+  | "hud-card"
   | "stadium-3d";
 
 interface TourTargetSpec {
@@ -47,7 +68,9 @@ interface TourTargetSpec {
 interface RulesTourStep extends SpotlightTourStep {
   targets: TourTargetSpec[];
   richDescription: RuleRichContent;
+  extraDescription?: ReactNode;
   isCanvas?: boolean;
+  desktopOnly?: boolean;
 }
 
 const RAW_TOUR_STEPS: Array<{
@@ -55,7 +78,9 @@ const RAW_TOUR_STEPS: Array<{
   targets: TourTargetSpec[];
   title: string;
   richDescription: RuleRichContent;
+  extraDescription?: ReactNode;
   isCanvas?: boolean;
+  desktopOnly?: boolean;
 }> = [
   {
     id: "chapter-badge",
@@ -107,6 +132,28 @@ const RAW_TOUR_STEPS: Array<{
       { text: "3D 球场演示", tone: "bold" },
       "，很快就能看懂。",
     ],
+    extraDescription: (
+      <span className="mt-1 block">
+        文中带
+        <span className="mx-0.5 inline border-b-[1.5px] border-dashed border-[#C81E1E]/60 px-0.5 font-semibold text-[#1D3557]">
+          红色虚线
+        </span>
+        的术语，都可以点击弹出白话解释。
+      </span>
+    ),
+  },
+  {
+    id: "hud-card",
+    targets: [{ targetId: "hud-card", padding: 4, radius: 18 }],
+    title: "自由拖拽位置",
+    richDescription: [
+      "按住左上角卡片的空白区域可",
+      { text: "「自由拖拽调整位置」", tone: "bold" },
+      "，避免遮挡你想看的 ",
+      { text: "3D 球场画面", tone: "bold" },
+      "。",
+    ],
+    desktopOnly: true,
   },
   {
     id: "stadium-3d",
@@ -120,6 +167,21 @@ const RAW_TOUR_STEPS: Array<{
       "。",
     ],
     isCanvas: true,
+  },
+  {
+    id: "replay-collapse",
+    targets: [
+      { targetId: "replay-btn", padding: 4, radius: 999 },
+      { targetId: "collapse-btn", padding: 4, radius: 999 },
+    ],
+    title: "重播与收起",
+    richDescription: [
+      "没看清演示可点",
+      { text: "「重播」", tone: "bold" },
+      "再看一遍；点击",
+      { text: "「收起」", tone: "bold" },
+      "可折叠讲解卡片，让球场视野更开阔。",
+    ],
   },
 ];
 
@@ -169,14 +231,17 @@ function computeRulesSpotlight(step: RulesTourStep): RulesSpotlightLayout | null
     }
 
     const inset = 6;
+    const spotTop = raw.top + inset;
+    const rawBottom = raw.top + raw.height - inset;
+    const spotBottom = hudRect ? Math.min(rawBottom, hudRect.top - inset) : rawBottom;
     return {
       spotlights: [
         {
           key: "primary",
           left: raw.left + inset,
-          top: raw.top + inset,
+          top: spotTop,
           width: Math.max(80, raw.width - inset * 2),
-          height: Math.max(80, raw.height - inset * 2),
+          height: Math.max(80, spotBottom - spotTop),
           radius: primaryTarget.radius,
         },
       ],
@@ -284,11 +349,11 @@ function getRulesPopoverLayout({
       candidates.push(
         {
           left: centerX,
-          top: primary.top + primary.height - cardHeight - 12,
+          top: belowHintTop,
         },
         {
           left: centerX,
-          top: belowHintTop,
+          top: primary.top + primary.height - cardHeight - 12,
         }
       );
     }
@@ -368,13 +433,24 @@ interface RulesOnboardingTourProps {
 }
 
 export function RulesOnboardingTour({ open, onClose }: RulesOnboardingTourProps) {
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktopMedia,
+    getIsDesktopSnapshot,
+    getIsDesktopServerSnapshot
+  );
+
   const steps = useMemo<RulesTourStep[]>(
     () =>
-      RAW_TOUR_STEPS.map((s) => ({
+      RAW_TOUR_STEPS.filter((s) => !s.desktopOnly || isDesktop).map((s) => ({
         ...s,
-        description: <RuleRichText content={s.richDescription} />,
+        description: (
+          <>
+            <RuleRichText content={s.richDescription} />
+            {s.extraDescription}
+          </>
+        ),
       })),
-    []
+    [isDesktop]
   );
 
   const handleFinish = useCallback(

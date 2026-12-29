@@ -113,6 +113,11 @@ interface InlineNode {
 const BOLD_TOKEN_REGEX = /\*\*([^*]+)\*\*/g;
 // Matches `[[label|term-id]]`, `[label|term-id]`, or `[术语]`
 const TERM_TOKEN_REGEX = /\[\[([^[\]|]+)\|([a-z0-9-]+)\]\]|\[([^[\]|]+)(?:\|([a-z0-9-]+))?\]/g;
+const INLINE_TERM_TOKEN_TEST_REGEX = new RegExp(TERM_TOKEN_REGEX.source);
+
+export function hasInlineGlossaryToken(text: string): boolean {
+  return INLINE_TERM_TOKEN_TEST_REGEX.test(text);
+}
 
 function parseTermSegments(text: string, index: TermLookupIndex): InlineNode[] {
   const nodes: InlineNode[] = [];
@@ -164,6 +169,44 @@ function parseInlineRichSegments(text: string, index: TermLookupIndex): InlineNo
     nodes.push(...parseTermSegments(text.slice(lastIndex), index));
   }
   return nodes;
+}
+
+function renderPopoverSummary(summary: string, index: TermLookupIndex): ReactNode {
+  const tokenRe = new RegExp(TERM_TOKEN_REGEX.source, "g");
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let idx = 0;
+
+  while ((match = tokenRe.exec(summary)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(summary.slice(lastIndex, match.index));
+    }
+    const label = match[1] ?? match[3] ?? "";
+    const explicitId = match[2] ?? match[4];
+    const resolvedId = resolveTermIdFromBracket(index, label, explicitId);
+    const matchedTerm = resolvedId ? lookupInlineTerm(index, resolvedId) : null;
+
+    if (matchedTerm) {
+      const alreadyQuoted =
+        match.index > 0 &&
+        summary[match.index - 1] === "「" &&
+        summary[match.index + match[0].length] === "」";
+      nodes.push(
+        <strong key={`summary-term-${idx++}`} className="font-semibold text-[#1D3557]">
+          {alreadyQuoted ? label : `「${label}」`}
+        </strong>
+      );
+    } else {
+      nodes.push(match[0]);
+    }
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < summary.length) {
+    nodes.push(summary.slice(lastIndex));
+  }
+  return nodes.length > 0 ? nodes : summary;
 }
 
 function InlineTermTrigger({
@@ -236,6 +279,7 @@ function InlineTermTrigger({
       <button
         ref={triggerRef}
         type="button"
+        data-inline-glossary-term="true"
         aria-expanded={open}
         aria-controls={popoverId}
         onClick={(e) => {
@@ -287,7 +331,9 @@ function InlineTermTrigger({
               </button>
             </div>
 
-            <p className="mt-2 text-[13px] leading-5 text-[#1D3557]/75">{term.summary}</p>
+            <p className="mt-2 text-[13px] leading-5 text-[#1D3557]/75">
+              {renderPopoverSummary(term.summary, lookupIndex)}
+            </p>
 
             {term.hasDictionaryEntry && (
               <div className="mt-3 flex items-center justify-end border-t border-[#1D3557]/8 pt-2.5 text-xs">

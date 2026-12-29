@@ -1,3 +1,15 @@
+export const HOME_CONTENT_SECTION_ID = "home-mission";
+export const HOME_CONTENT_HREF = `/#${HOME_CONTENT_SECTION_ID}`;
+
+const IMMERSIVE_PORTAL_PREFIXES = ["/rules", "/quiz/play"] as const;
+
+export function isImmersivePortalRoute(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  return IMMERSIVE_PORTAL_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 export interface NavItem {
   href: string;
   label: string;

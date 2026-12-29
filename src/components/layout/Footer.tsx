@@ -1,8 +1,18 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import { NAV_ITEMS, SITE_CONFIG } from "@/config";
+import { usePathname } from "next/navigation";
+import {
+  HOME_CONTENT_HREF,
+  HOME_CONTENT_SECTION_ID,
+  NAV_ITEMS,
+  SITE_CONFIG,
+} from "@/config";
 
 export function Footer() {
+  const pathname = usePathname();
+
   return (
     <footer
       data-site-footer="true"
@@ -10,7 +20,18 @@ export function Footer() {
     >
       <div className="mx-auto flex max-w-6xl flex-row items-center justify-between gap-4 py-8 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-sm text-muted-foreground sm:px-6">
         <div className="flex flex-col items-start gap-2">
-          <Link href="/" className="inline-flex items-center">
+          <Link
+            href={HOME_CONTENT_HREF}
+            className="inline-flex items-center"
+            onClick={(e) => {
+              if (pathname === "/") {
+                e.preventDefault();
+                document
+                  .getElementById(HOME_CONTENT_SECTION_ID)
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }
+            }}
+          >
             <Image
               src="/images/pp-baseball-logo-bold.svg"
               alt={SITE_CONFIG.englishName}

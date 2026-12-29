@@ -20,6 +20,10 @@ html:has([data-not-found-page="true"]) [data-site-topbar="true"] {
   display: none;
 }
 
+html:has([data-error-page="true"]) [data-site-footer="true"] {
+  display: none;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

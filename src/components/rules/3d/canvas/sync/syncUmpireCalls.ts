@@ -27,11 +27,15 @@ export function syncUmpireCalls(
     const seqPose = flight.pitchSeqUmpirePose;
     if (seqPose === "walk" || seqPose === "hbp") {
       const callStart = (flight.pitchSeqPitchEndU ?? 0.2) + (seqPose === "hbp" ? 0.04 : 0.02);
+      const followUpStart = callStart + 0.22;
       if (pitchU < callStart || pitchU >= 0.92) {
         applyUmpireIdlePose(actor.rig);
+      } else if (flight.pitchSeqFollowUpCall && pitchU >= followUpStart) {
+        // Point toward 1st base for TAKE YOUR BASE!
+        applyUmpireWalkPose(actor.rig, (pitchU - followUpStart) / 0.06);
       } else if (seqPose === "walk") {
-        // Point decisively toward 1st base for BALL FOUR!
-        applyUmpireWalkPose(actor.rig, (pitchU - callStart) / 0.06);
+        // Calm upright stance with head shake for BALL FOUR!
+        applyUmpireBallPose(actor.rig, (pitchU - callStart) / 0.18);
       } else {
         // Raise both hands high for DEAD BALL (HBP)!
         applyUmpireFoulPose(actor.rig, (pitchU - callStart) / 0.04, Math.PI);

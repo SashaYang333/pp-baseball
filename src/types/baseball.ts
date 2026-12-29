@@ -71,6 +71,7 @@ export interface PawnActorPreset {
   badgeStartU?: number;
   badgeEndU?: number;
   badgeAfter?: { startU: number; label: string };
+  badgeStages?: Array<{ startU: number; label: string }>;
 }
 
 export interface PitchSequenceStep {
@@ -88,6 +89,7 @@ export interface PitchSequenceStep {
   isStrike: boolean;
   umpireCall: string;
   strikeoutCall?: string;
+  followUpCall?: string;
   balls: number;
   strikes: number;
   outsAfter?: number;
@@ -251,7 +253,7 @@ export interface SlideChoreography {
     id: string;
     label: string;
     position: [number, number, number];
-    kind?: "base" | "umpire-out" | "umpire-safe";
+    kind?: "base" | "umpire-out" | "umpire-safe" | "score-float" | "score-summary";
     visibleFromU?: number;
     visibleUntilU?: number;
   }>;

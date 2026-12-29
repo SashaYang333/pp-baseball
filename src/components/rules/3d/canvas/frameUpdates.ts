@@ -11,6 +11,15 @@ import {
   type SceneController,
 } from "./types";
 
+let reducedMotionMql: MediaQueryList | null | undefined;
+function getPrefersReducedMotion(): boolean {
+  if (typeof window === "undefined") return false;
+  if (reducedMotionMql === undefined) {
+    reducedMotionMql = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
+  }
+  return reducedMotionMql?.matches ?? false;
+}
+
 export function computeFloatingBadges(choreography: SlideChoreography): FloatingBadgeItem[] {
   const list: FloatingBadgeItem[] = [];
   choreography.actors.forEach((a) => {
@@ -24,6 +33,7 @@ export function computeFloatingBadges(choreography: SlideChoreography): Floating
         visibleUntilU: a.badgeEndU,
         altLabel: a.badgeAfter?.label,
         altLabelFromU: a.badgeAfter?.startU,
+        labelStages: a.badgeStages,
       });
     }
   });
@@ -201,12 +211,8 @@ export function updateRunnerState(
       rs.celebratedCycle = cycleIdx;
       ctrl.effects.triggerFireworks();
     }
-    if (runnerBadge) {
-      runnerBadge.anchor.set(homeWp[0], homeWp[1] + 1.55, homeWp[2]);
-    }
     if (badgeEl) {
-      badgeEl.style.display = "";
-      badgeEl.textContent = "+1 分！";
+      badgeEl.style.display = "none";
     }
   } else if (rs.preset.exitTo) {
     const homeWp = wps[wps.length - 1];
@@ -310,6 +316,7 @@ export function updateScoreboardAndUmpireBadges(
         : 0.72;
     const subU = ballFlight.pitchSeqSubU ?? 0;
     const isStrikeoutPhase = Boolean(ballFlight.pitchSeqStrikeoutCall && subU >= callStartU + 0.22);
+    const isFollowUpPhase = Boolean(ballFlight.pitchSeqFollowUpCall && subU >= callStartU + 0.22);
     const seqCalled = isFoul
       ? ballFlight.cyclePhase >= (ballFlight.foulCallU ?? 1)
       : subU >= callStartU &&
@@ -319,10 +326,12 @@ export function updateScoreboardAndUmpireBadges(
       ? "FOUL BALL!"
       : isStrikeoutPhase
         ? (ballFlight.pitchSeqStrikeoutCall ?? "Batter out!")
-        : (ballFlight.pitchSeqCall ?? "Strike!");
+        : isFollowUpPhase
+          ? (ballFlight.pitchSeqFollowUpCall ?? "")
+          : (ballFlight.pitchSeqCall ?? "Strike!");
     const bubbleColors = isStrikeoutPhase
       ? { bg: "bg-[#E63946]", text: "text-white" }
-      : seqPose === "walk"
+      : seqPose === "walk" || (seqPose === "hbp" && isFollowUpPhase)
         ? { bg: "bg-emerald-400", text: "text-[#1D3557]" }
         : isFoul || seqPose === "hbp" || ballFlight.pitchSeqIsStrike
           ? { bg: "bg-amber-400", text: "text-[#1D3557]" }
@@ -774,15 +783,29 @@ export function projectFloatingBadges(
     const el = badgeEls[item.id];
     if (!el) return;
     const phase = ctrl?.lastCyclePhase;
-    if (
-      phase !== undefined &&
-      ((item.visibleFromU !== undefined && phase < item.visibleFromU) ||
-        (item.visibleUntilU !== undefined && phase > item.visibleUntilU))
-    ) {
-      el.style.opacity = "0";
-      return;
+    const isTimed = item.visibleFromU !== undefined || item.visibleUntilU !== undefined;
+    if (isTimed) {
+      const isWithinWindow =
+        phase !== undefined &&
+        (item.visibleFromU === undefined || phase >= item.visibleFromU) &&
+        (item.visibleUntilU === undefined || phase <= item.visibleUntilU);
+      if (!isWithinWindow) {
+        el.style.opacity = "0";
+        return;
+      }
     }
-    if (
+    if (phase !== undefined && item.labelStages?.length) {
+      let nextLabel = item.label;
+      for (const stage of item.labelStages) {
+        if (phase >= stage.startU) {
+          nextLabel = stage.label;
+        }
+      }
+      const textEl = el.querySelector<HTMLElement>("[data-badge-text]") ?? el;
+      if (textEl.textContent !== nextLabel) {
+        textEl.textContent = nextLabel;
+      }
+    } else if (
       phase !== undefined &&
       item.altLabel !== undefined &&
       item.altLabelFromU !== undefined
@@ -807,7 +830,40 @@ export function projectFloatingBadges(
         );
       }
     }
-    projVec.copy(item.anchor).project(camera);
+    projVec.copy(item.anchor);
+    const isScoreEffect = item.kind === "score-float" || item.kind === "score-summary";
+    let scoreOpacity = 1;
+    if (isScoreEffect && phase !== undefined) {
+      const startU = item.visibleFromU ?? 0;
+      const endU = item.visibleUntilU ?? 1;
+      const t = Math.max(0, Math.min(1, (phase - startU) / Math.max(0.001, endU - startU)));
+      const prefersReducedMotion = getPrefersReducedMotion();
+
+      if (item.kind === "score-float") {
+        // Compact Mario coin arc: brisk short launch (+0.90) -> apex -> brief drop (-0.30) and crisp mid-air vanish
+        if (!prefersReducedMotion) {
+          const tau = t * 1.58;
+          projVec.y += Math.max(0, 2 * tau - tau * tau) * 0.9;
+        }
+        scoreOpacity = t < 0.88 ? 1 : Math.max(0, 1 - (t - 0.88) / 0.12);
+      } else {
+        // Score summary ("累计得3分"): pops cleanly up (+0.85) with no drop, holds, then naturally fades out
+        if (!prefersReducedMotion) {
+          const popT = Math.min(1, t / 0.22);
+          projVec.y += (1 - Math.pow(1 - popT, 3)) * 0.85;
+        }
+        if (t < 0.08) {
+          scoreOpacity = t / 0.08;
+        } else if (t < 0.65) {
+          scoreOpacity = 1;
+        } else {
+          const fadeT = (t - 0.65) / 0.35;
+          const smooth = fadeT * fadeT * (3 - 2 * fadeT);
+          scoreOpacity = Math.max(0, 1 - smooth);
+        }
+      }
+    }
+    projVec.project(camera);
     if (projVec.z > 1) {
       el.style.opacity = "0";
       return;
@@ -832,7 +888,7 @@ export function projectFloatingBadges(
         sy = Math.max(bh + pad, Math.min(ch - pad, sy));
       }
     }
-    el.style.opacity = "1";
+    el.style.opacity = isScoreEffect ? scoreOpacity.toFixed(3) : "1";
     el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
   });
 }

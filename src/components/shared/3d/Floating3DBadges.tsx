@@ -17,7 +17,9 @@ export type Floating3DBadgeKind =
   | "guide"
   | "umpire-out"
   | "umpire-safe"
-  | "umpire-speech";
+  | "umpire-speech"
+  | "score-float"
+  | "score-summary";
 
 export interface Floating3DBadgeItem {
   id: string;
@@ -34,8 +36,39 @@ export interface Floating3DBadgesProps {
   umpireBubbleRef?: MutableRefObject<HTMLDivElement | null>;
 }
 
+const SCORE_FLOAT_EXTRUDE_STYLE = {
+  display: "block",
+  color: "#D97706",
+  textShadow: [
+    "-1px -1px 0 #92400E",
+    "1px -1px 0 #92400E",
+    "-1px 1px 0 #92400E",
+    "1px 1px 0 #92400E",
+    "0 1px 0 #F59E0B",
+    "0 2px 0 #D97706",
+    "0 3px 0 #B45309",
+    "0 4px 0 #92400E",
+    "0 5px 0 #78350F",
+    "0 8px 14px rgba(120, 53, 15, 0.45)",
+    "0 0 18px rgba(253, 224, 71, 0.7)",
+  ].join(", "),
+} as const;
+
+const SCORE_FLOAT_FACE_STYLE = {
+  display: "block",
+  backgroundImage:
+    "linear-gradient(180deg, #FFFBEB 0%, #FEF08A 26%, #FACC15 56%, #F59E0B 85%, #EAB308 100%)",
+  WebkitBackgroundClip: "text",
+  backgroundClip: "text",
+  WebkitTextFillColor: "transparent",
+  color: "#FACC15",
+} as const;
+
 const isUmpireCalloutKind = (kind: Floating3DBadgeKind) =>
   kind === "umpire-out" || kind === "umpire-safe" || kind === "umpire-speech";
+
+const isScoreEffectKind = (kind: Floating3DBadgeKind) =>
+  kind === "score-float" || kind === "score-summary";
 
 /**
  * Synchronously resets all tracked floating badge DOM elements before paint on scene/slide switch.
@@ -114,6 +147,9 @@ function resolveBadgeClassName(kind: Floating3DBadgeKind, compactPill: boolean):
   if (kind === "umpire-speech") {
     return `${UMPIRE_BUBBLE_BASE} bg-amber-400 text-[#1D3557]`;
   }
+  if (isScoreEffectKind(kind)) {
+    return "select-none text-[28px] leading-none font-black tracking-wider text-[#FACC15] tabular-nums will-change-transform sm:text-[34px]";
+  }
   if (kind === "guide") {
     return "rounded-lg border border-slate-900/10 bg-slate-900/80 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm backdrop-blur-xs";
   }
@@ -154,6 +190,8 @@ export function Floating3DBadges({
     >
       {items.map((item) => {
         const isCallout = isUmpireCalloutKind(item.kind);
+        const isDynamicCallout =
+          item.id === "umpire-out" || item.id === "umpire-safe" || item.id === "umpire-call";
         const badgeKey = `${keyPrefix}-${item.id}`;
         const tailBg =
           item.kind === "umpire-out"
@@ -166,13 +204,13 @@ export function Floating3DBadges({
           <div
             key={badgeKey}
             data-badge-key={badgeKey}
-            data-badge-callout={isCallout ? "true" : undefined}
+            data-badge-callout={isDynamicCallout ? "true" : undefined}
             ref={(el) => {
               if (el) {
                 badgeElsRef.current[item.id] = el;
                 if (!el.style.transform) {
                   el.style.opacity = "0";
-                  if (isCallout) el.style.display = "none";
+                  if (isDynamicCallout) el.style.display = "none";
                 }
               } else if (badgeElsRef.current[item.id]?.dataset.badgeKey === badgeKey) {
                 delete badgeElsRef.current[item.id];
@@ -183,8 +221,23 @@ export function Floating3DBadges({
               compactPill
             )}`}
           >
-            <span data-badge-text>{item.label}</span>
-            {item.kind !== "guide" && (
+            {isScoreEffectKind(item.kind) ? (
+              <span className="relative inline-block">
+                <span aria-hidden="true" style={SCORE_FLOAT_EXTRUDE_STYLE}>
+                  {item.label}
+                </span>
+                <span
+                  data-badge-text
+                  className="absolute inset-0"
+                  style={SCORE_FLOAT_FACE_STYLE}
+                >
+                  {item.label}
+                </span>
+              </span>
+            ) : (
+              <span data-badge-text>{item.label}</span>
+            )}
+            {item.kind !== "guide" && !isScoreEffectKind(item.kind) && (
               <span
                 data-badge-tail
                 aria-hidden="true"

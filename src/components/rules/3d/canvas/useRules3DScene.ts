@@ -73,6 +73,9 @@ export function useRules3DScene({
   const cameraReaderPropRef = useRef(cameraReaderRef);
   const badgeItemsRef = useRef<FloatingBadgeItem[]>(badgeItems);
   const frameSyncRef = useRef(syncActorsWithBall);
+  const updateRunnerRef = useRef(updateRunnerState);
+  const updateScoreboardRef = useRef(updateScoreboardAndUmpireBadges);
+  const projectBadgesRef = useRef(projectFloatingBadges);
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -80,6 +83,9 @@ export function useRules3DScene({
     cameraReaderPropRef.current = cameraReaderRef;
     badgeItemsRef.current = badgeItems;
     frameSyncRef.current = syncActorsWithBall;
+    updateRunnerRef.current = updateRunnerState;
+    updateScoreboardRef.current = updateScoreboardAndUmpireBadges;
+    projectBadgesRef.current = projectFloatingBadges;
   });
 
   const sceneCtrlRef = useRef<SceneController | null>(null);
@@ -171,41 +177,49 @@ export function useRules3DScene({
             ctrl.signAnimation
           );
 
+          updateRunnerRef.current(ctrl, dt, elapsed, badgeItemsRef.current, badgeElsRef.current);
+
           if (ctrl.highlightActorIds?.length) {
             const liveSpots: HighlightedSpot[] = [];
             ctrl.highlightActorIds.forEach((id) => {
               const a = ctrl.activeActors.find((act) => act.id === id);
-              if (a && a.rig.root.visible) {
-                const pos: [number, number, number] = [
-                  a.rig.root.position.x,
-                  a.rig.root.position.y,
-                  a.rig.root.position.z,
-                ];
-                if (ctrl.highlightActorByTeam) {
-                  const color =
-                    a.team === "defense"
-                      ? "#2563EB"
-                      : a.team === "offense"
-                        ? "#E63946"
-                        : "#111827";
-                  liveSpots.push({ position: pos, color });
-                } else {
-                  liveSpots.push(pos);
+              if (a) {
+                const targetRig = a.rig.root.visible
+                  ? a.rig
+                  : a.rig.role === "batter" && ctrl.runnerState?.rig.root.visible
+                    ? ctrl.runnerState.rig
+                    : null;
+                if (targetRig) {
+                  const pos: [number, number, number] = [
+                    targetRig.root.position.x,
+                    targetRig.root.position.y,
+                    targetRig.root.position.z,
+                  ];
+                  if (ctrl.highlightActorByTeam) {
+                    const color =
+                      a.team === "defense"
+                        ? "#2563EB"
+                        : a.team === "offense"
+                          ? "#E63946"
+                          : "#111827";
+                    liveSpots.push({ position: pos, color });
+                  } else {
+                    liveSpots.push(pos);
+                  }
                 }
               }
             });
             ctrl.effects.setHighlightedSpots(liveSpots);
           }
 
-          updateRunnerState(ctrl, dt, elapsed, badgeItemsRef.current, badgeElsRef.current);
-          updateScoreboardAndUmpireBadges(ctrl, ballFlight, dt, elapsed, badgeElsRef.current);
+          updateScoreboardRef.current(ctrl, ballFlight, dt, elapsed, badgeElsRef.current);
           ctrl.bleachers.update(elapsed);
         }
 
         activeStage.controls.update();
         activeStage.renderer.render(activeStage.scene, activeStage.camera);
 
-        projectFloatingBadges(
+        projectBadgesRef.current(
           ctrl,
           activeStage.camera,
           container,

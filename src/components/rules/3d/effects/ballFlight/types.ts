@@ -31,6 +31,7 @@ export interface BallFlightSample {
   pitchSeqIsStrike?: boolean;
   pitchSeqCall?: string;
   pitchSeqStrikeoutCall?: string;
+  pitchSeqFollowUpCall?: string;
   pitchSeqBalls?: number;
   pitchSeqStrikes?: number;
   pitchSeqOutsAfter?: number;

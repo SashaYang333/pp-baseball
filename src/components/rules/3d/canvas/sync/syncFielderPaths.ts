@@ -43,12 +43,23 @@ export function syncDugoutAndScriptedPath(
     return true;
   }
 
+  const scriptedPath = actorPaths?.[actor.id];
   if (dugoutExit) {
     actor.rig.root.visible = true;
+    if (!scriptedPath || scriptedPath.waypoints.length < 2) {
+      actor.rig.root.position.copy(actor.homePosition);
+      actor.rig.root.rotation.y = actor.homeRotationY;
+      if (actor.rig.pose === "run") {
+        setPawnPose(actor.rig, "idle");
+      }
+      if (actor.rig.role === "catcher") {
+        actor.handBall.visible = false;
+        actor.gloveBall.visible = false;
+      }
+    }
     actor.dugoutStartPos.copy(actor.rig.root.position);
   }
 
-  const scriptedPath = actorPaths?.[actor.id];
   if (!scriptedPath || scriptedPath.waypoints.length < 2) {
     return false;
   }

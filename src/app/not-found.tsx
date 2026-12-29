@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { FoulBallIllustration } from "@/components/common/FoulBallIllustration";
-import { SITE_CONFIG } from "@/config";
+import { HOME_CONTENT_HREF, SITE_CONFIG } from "@/config";
 
 export const metadata: Metadata = {
   title: "404 · 这球飞出界外啦",
@@ -20,7 +20,7 @@ export default function NotFound() {
       {/* Quiet brand mark in the top-left corner */}
       <header className="mx-auto flex w-full max-w-5xl shrink-0 items-center pt-[max(1.5rem,env(safe-area-inset-top))] pb-2 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] sm:px-10 sm:pt-8">
         <Link
-          href="/"
+          href={HOME_CONTENT_HREF}
           className="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D3557]/30 focus-visible:ring-offset-4 focus-visible:ring-offset-[#FAF8F5]"
           aria-label={`返回${SITE_CONFIG.name}首页`}
         >
@@ -55,7 +55,7 @@ export default function NotFound() {
 
             <div className="mt-8">
               <Link
-                href="/"
+                href={HOME_CONTENT_HREF}
                 className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#C81E1E] px-5 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#991B1B] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C81E1E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF8F5]"
               >
                 <ArrowLeft

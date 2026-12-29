@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { createBaseballPawn } from "@/components/characters/3d";
 import { createBaseball3D } from "@/components/characters/3d/props/baseball";
 import { applyBatterSwingPose } from "@/components/rules/3d/canvas/poses";
-import { SITE_CONFIG } from "@/config";
+import { HOME_CONTENT_SECTION_ID, SITE_CONFIG } from "@/config";
 import {
   createSafeWebGLRenderer,
   disposeObject3D,
@@ -38,11 +38,47 @@ export function HeroSwingIntro() {
   }>({ phase: "swinging", animateUnfold: true });
 
   useEffect(() => {
+    const targetHash = `#${HOME_CONTENT_SECTION_ID}`;
+    const scrollToMissionAndCleanHash = (behavior: ScrollBehavior) => {
+      document.getElementById(HOME_CONTENT_SECTION_ID)?.scrollIntoView({ behavior });
+      if (window.location.hash === targetHash) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${window.location.search}`
+        );
+      }
+    };
+
+    let rafId = 0;
+    if (window.location.hash === targetHash) {
+      rafId = requestAnimationFrame(() => {
+        scrollToMissionAndCleanHash("auto");
+      });
+    }
+
+    const onHashChange = () => {
+      if (window.location.hash === targetHash) {
+        scrollToMissionAndCleanHash("smooth");
+      }
+    };
+
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, []);
+
+  useEffect(() => {
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const landedOnSecondScreen =
+      typeof window !== "undefined" &&
+      window.location.hash === `#${HOME_CONTENT_SECTION_ID}`;
 
-    if (prefersReduced) {
+    if (prefersReduced || landedOnSecondScreen) {
       const raf = requestAnimationFrame(() => {
         setIntroState({ phase: "settled", animateUnfold: false });
       });
@@ -555,7 +591,7 @@ export function HeroSwingIntro() {
   const showWebGL = phase !== "settled";
 
   const scrollToContent = () => {
-    const el = document.getElementById("home-mission");
+    const el = document.getElementById(HOME_CONTENT_SECTION_ID);
     el?.scrollIntoView({ behavior: "smooth" });
   };
 

@@ -1,9 +1,12 @@
 "use client";
 
+import { useCallback } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { InlineGlossaryText } from "@/components/shared/InlineGlossaryText";
 import { COMIC_CHAPTERS } from "@/data/rules";
 import { MiniDiamondRunner } from "./MiniDiamondRunner";
 import { RuleHighlight, RuleNarration } from "./RuleRichText";
+import { RulesGlossaryFootnote } from "./RulesGlossaryFootnote";
 import { RulesHudActionButtons } from "./RulesHudActionButtons";
 import type { RulesHudViewProps } from "./useRulesHudController";
 
@@ -20,6 +23,11 @@ export function RulesHudMobile(props: RulesHudViewProps) {
     onToggleCollapse,
     onSelectChapter,
   } = props;
+
+  const renderInlineGlossary = useCallback(
+    (text: string) => <InlineGlossaryText text={text} />,
+    []
+  );
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 md:hidden">
@@ -47,7 +55,7 @@ export function RulesHudMobile(props: RulesHudViewProps) {
           </div>
         ) : (
           /* Floated right 112px Diamond flush with Chapter Tag, with Title & Narration wrapping cleanly around it */
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
+          <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div data-tour-id="diamond-runner" className="float-right mb-1.5 ml-3">
               <MiniDiamondRunner
                 chapterIndex={chapterIndex}
@@ -77,8 +85,10 @@ export function RulesHudMobile(props: RulesHudViewProps) {
             </h2>
             <div data-tour-id="slide-content">
               <RuleNarration
+                key={slide.id}
                 narration={slide.narration}
                 link={slide.link}
+                renderText={renderInlineGlossary}
                 firstParagraphClassName="mt-1.5 text-[13px] leading-[1.6] text-slate-700"
                 nextParagraphClassName="mt-1.5 text-[13px] leading-[1.6] text-slate-700"
               />
@@ -88,9 +98,14 @@ export function RulesHudMobile(props: RulesHudViewProps) {
                 data-tour-id="slide-content"
                 className="mt-2 clear-both rounded-xl border border-amber-300/75 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold leading-snug text-[#1D3557]"
               >
-                <RuleHighlight content={slide.highlight} />
+                <RuleHighlight
+                  key={slide.id}
+                  content={slide.highlight}
+                  renderText={renderInlineGlossary}
+                />
               </div>
             )}
+            <RulesGlossaryFootnote slide={slide} className="mt-1.5 clear-both" />
           </div>
         )}
 
@@ -99,6 +114,7 @@ export function RulesHudMobile(props: RulesHudViewProps) {
           <RulesHudActionButtons {...props} />
           <button
             type="button"
+            data-tour-id="collapse-btn"
             onClick={onToggleCollapse}
             aria-expanded={!isHudCollapsed}
             className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#1D3557] shadow-2xs transition hover:bg-slate-50 active:scale-95"

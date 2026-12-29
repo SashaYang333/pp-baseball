@@ -90,7 +90,7 @@ export interface SpotlightTourStep {
   id: string;
   title: string;
   description: ReactNode;
-  highlightTip?: string;
+  highlightTip?: ReactNode;
 }
 
 export function measureVisibleUnion(selector: string): RectBox | null {
@@ -204,9 +204,10 @@ function SpotlightTourContent<
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const [popoverSize, setPopoverSize] = useState(initialPopoverSize);
 
-  const step = steps[stepIndex] ?? steps[0];
-  const isFirstStep = stepIndex === 0;
-  const isLastStep = stepIndex === steps.length - 1;
+  const safeStepIndex = Math.min(stepIndex, steps.length - 1);
+  const step = steps[safeStepIndex] ?? steps[0];
+  const isFirstStep = safeStepIndex === 0;
+  const isLastStep = safeStepIndex === steps.length - 1;
 
   const refreshSpotlight = useCallback(() => {
     const next = computeLayout(step);
@@ -259,13 +260,13 @@ function SpotlightTourContent<
     if (isLastStep) {
       onFinish("complete");
     } else {
-      goToStep(stepIndex + 1);
+      goToStep(safeStepIndex + 1);
     }
-  }, [goToStep, isLastStep, onFinish, stepIndex]);
+  }, [goToStep, isLastStep, onFinish, safeStepIndex]);
 
   const handlePrev = useCallback(() => {
-    goToStep(stepIndex - 1);
-  }, [goToStep, stepIndex]);
+    goToStep(safeStepIndex - 1);
+  }, [goToStep, safeStepIndex]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -402,7 +403,7 @@ function SpotlightTourContent<
 
         <div className="mt-3.5 flex items-center justify-between gap-2">
           <span className="font-mono text-xs font-extrabold tabular-nums text-slate-400">
-            <span className="text-[#1D3557]">{stepIndex + 1}</span>/{steps.length}
+            <span className="text-[#1D3557]">{safeStepIndex + 1}</span>/{steps.length}
           </span>
 
           <div className="flex items-center gap-1.5">

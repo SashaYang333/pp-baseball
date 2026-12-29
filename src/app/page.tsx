@@ -2,7 +2,7 @@ import { HeroSwingIntro } from "@/components/home/HeroSwingIntro";
 import { HomeModuleNarrative } from "@/components/home/HomeModuleNarrative";
 import { HomeScrollReveal } from "@/components/home/HomeScrollReveal";
 import { HomeStickyNav } from "@/components/home/HomeStickyNav";
-import { MODULE_CARDS } from "@/config";
+import { HOME_CONTENT_SECTION_ID, MODULE_CARDS } from "@/config";
 
 export default function HomePage() {
   return (
@@ -14,7 +14,7 @@ export default function HomePage() {
 
       {/* 2. Welcome to PP Baseball (generous top breathing room + cream -> white transition) */}
       <section
-        id="home-mission"
+        id={HOME_CONTENT_SECTION_ID}
         style={{
           background:
             "linear-gradient(to bottom, #FAF8F5 0%, #FFFFFF 36%, #FFFFFF 100%)",

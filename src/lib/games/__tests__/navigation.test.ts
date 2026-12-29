@@ -66,19 +66,20 @@ describe("resolveGameBackHref", () => {
 });
 
 describe("resolveLobbyBackHref", () => {
-  it("defaults to / when fromParam is absent or unsafe", () => {
-    expect(resolveLobbyBackHref(null)).toBe("/");
-    expect(resolveLobbyBackHref(undefined)).toBe("/");
-    expect(resolveLobbyBackHref("")).toBe("/");
-    expect(resolveLobbyBackHref("//evil.com")).toBe("/");
-    expect(resolveLobbyBackHref("https://evil.com/rules")).toBe("/");
+  it("defaults to /#home-mission when fromParam is absent, bare root, or unsafe", () => {
+    expect(resolveLobbyBackHref(null)).toBe("/#home-mission");
+    expect(resolveLobbyBackHref(undefined)).toBe("/#home-mission");
+    expect(resolveLobbyBackHref("")).toBe("/#home-mission");
+    expect(resolveLobbyBackHref("/")).toBe("/#home-mission");
+    expect(resolveLobbyBackHref("//evil.com")).toBe("/#home-mission");
+    expect(resolveLobbyBackHref("https://evil.com/rules")).toBe("/#home-mission");
   });
 
   it("rejects /games and /games/* targets to prevent lobby back loops", () => {
-    expect(resolveLobbyBackHref("/games")).toBe("/");
-    expect(resolveLobbyBackHref("/games?game=umpire")).toBe("/");
-    expect(resolveLobbyBackHref("/games/umpire")).toBe("/");
-    expect(resolveLobbyBackHref("/games/batting?difficulty=hard")).toBe("/");
+    expect(resolveLobbyBackHref("/games")).toBe("/#home-mission");
+    expect(resolveLobbyBackHref("/games?game=umpire")).toBe("/#home-mission");
+    expect(resolveLobbyBackHref("/games/umpire")).toBe("/#home-mission");
+    expect(resolveLobbyBackHref("/games/batting?difficulty=hard")).toBe("/#home-mission");
   });
 
   it("preserves safe non-games internal paths", () => {

@@ -42,11 +42,14 @@ export interface FloatingBadgeItem {
     | "runner"
     | "umpire-out"
     | "umpire-safe"
-    | "umpire-speech";
+    | "umpire-speech"
+    | "score-float"
+    | "score-summary";
   visibleFromU?: number;
   visibleUntilU?: number;
   altLabel?: string;
   altLabelFromU?: number;
+  labelStages?: Array<{ startU: number; label: string }>;
 }
 
 export interface ActiveRunnerState {

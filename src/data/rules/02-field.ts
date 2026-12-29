@@ -16,9 +16,7 @@ export const FIELD_COMIC_SLIDES: ComicSlide[] = [
       { text: "只是区域分界，并不是边界", tone: "bold" },
       "。只要球在两条白色边线构成的 ",
       { text: "90° 直角内", tone: "bold" },
-      "，",
-      { text: "飞多远都算是在界内", tone: "bold" },
-      "！",
+      "，飞多远都算是在界内！",
     ],
   },
   {
@@ -31,9 +29,7 @@ export const FIELD_COMIC_SLIDES: ComicSlide[] = [
       { text: "「本垒」", tone: "bold" },
       "，打者就站在本垒板旁边挥棒；往右前方依次是",
       { text: "一垒、二垒、三垒", tone: "bold" },
-      "，中间高高隆起的小土包就是投手的",
-      { text: "「投手丘」", tone: "bold" },
-      "。",
+      "，中间高高隆起的小土包就是投手的「投手丘」。",
     ],
   },
   {
@@ -43,9 +39,7 @@ export const FIELD_COMIC_SLIDES: ComicSlide[] = [
     title: "同样是 9 人球队，为什么场上永远像在“多打少”？",
     narration: [
       { text: "防守方", tone: "defense" },
-      " 9 人全部同时上场，具体站位分布可看 3D 球场，标注依次代表",
-      { text: "守备号码、中文名称与英文简称", tone: "defense" },
-      "。\n",
+      " 9 人全部同时上场，具体站位分布可看 3D 球场，标注依次代表守备号码、中文名称与英文简称。\n",
       "而",
       { text: "进攻方", tone: "offense" },
       "每次只派 ",
@@ -71,11 +65,10 @@ export const FIELD_COMIC_SLIDES: ComicSlide[] = [
       "2. 后方队友",
       { text: "不能超越前方队友", tone: "bold" },
       "。\n",
-      "打者把球打进界内后必须冲向一垒，原来站在一垒的队友只能被“挤着”冲向二垒——这就是",
-      { text: "强制进垒", tone: "bold" },
-      "！",
+      "打者把球打进界内后必须冲向一垒，原来站在一垒的队友只能被“挤着”冲向二垒——这就是强制进垒！",
     ],
-    highlight: "强制进垒是理解「封杀」和「双杀」的最关键前提！下一篇会详细讲解。",
+    highlight:
+      "强制进垒是理解「[封杀|force-out]」和「[双杀|double-play]」的最关键前提！下一篇会详细讲解。",
   },
   {
     id: "field-finale",
