@@ -96,6 +96,8 @@ jobs:
         with:
           context: .
           push: true
+          provenance: false
+          sbom: false
           tags: |
             ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/ppbaseball:${{ steps.target.outputs.env }}-${{ steps.target.outputs.sha }}
             ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/ppbaseball:${{ steps.target.outputs.env }}-latest

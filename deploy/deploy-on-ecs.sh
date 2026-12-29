@@ -36,12 +36,10 @@ if [[ "${TARGET_ENV}" == "prod" ]]; then
   SERVICE_NAME="app-prod"
   APP_PORT="3000"
   ENV_FILE="${APP_ROOT}/.env.prod"
-  export PROD_IMAGE="${IMAGE_TAG}"
 else
   SERVICE_NAME="app-staging"
   APP_PORT="3001"
   ENV_FILE="${APP_ROOT}/.env.staging"
-  export STAGING_IMAGE="${IMAGE_TAG}"
 fi
 
 if [[ ! -f "${ENV_FILE}" ]]; then
@@ -55,6 +53,13 @@ source "${APP_ROOT}/.env.infra"
 # shellcheck disable=SC1090
 source "${ENV_FILE}"
 set +a
+
+# Override image tag AFTER sourcing .env.infra so CI's exact SHA tag always wins
+if [[ "${TARGET_ENV}" == "prod" ]]; then
+  export PROD_IMAGE="${IMAGE_TAG}"
+else
+  export STAGING_IMAGE="${IMAGE_TAG}"
+fi
 
 echo "[1/5] Pulling image ${IMAGE_TAG} for ${SERVICE_NAME}..."
 docker compose --env-file "${APP_ROOT}/.env.infra" pull "${SERVICE_NAME}"
