@@ -80,9 +80,17 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 COPY --from=prisma-cli /prisma-cli /prisma-cli
 
-RUN mkdir -p /app/uploads/feedback && chown -R nextjs:nodejs /app/uploads
+# Link offline Prisma CLI config dependencies so `/app/prisma.config.ts` resolves them
+RUN mkdir -p /app/node_modules/@prisma /app/uploads/feedback \
+  && ([ -e /app/node_modules/dotenv ] || ln -s /prisma-cli/node_modules/dotenv /app/node_modules/dotenv) \
+  && ([ -e /app/node_modules/prisma ] || ln -s /prisma-cli/node_modules/prisma /app/node_modules/prisma) \
+  && ([ -e /app/node_modules/@prisma/config ] || ln -s /prisma-cli/node_modules/@prisma/config /app/node_modules/@prisma/config) \
+  && chown -R nextjs:nodejs /app/uploads
 
 USER nextjs
+
+# Verify offline Prisma CLI loads `/app/prisma.config.ts` cleanly at image build time
+RUN DATABASE_URL="postgresql://dummy:dummy@127.0.0.1:5432/dummy" /prisma-cli/node_modules/.bin/prisma validate
 
 EXPOSE 3000
 
