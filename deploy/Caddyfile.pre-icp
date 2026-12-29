@@ -11,11 +11,25 @@
 #   - 等 ICP 备案完成后，切回 deploy/Caddyfile 并放行 80/443 即可自动开启 HTTPS。
 # ==============================================================================
 
+{
+  auto_https off
+}
+
 :8080 {
   encode zstd gzip
 
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "SAMEORIGIN"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Robots-Tag "noindex, nofollow"
+    -Server
+  }
+
+  # 同域反代 Umami 上报脚本与事件接口（仅放行 script.js 与 /api/send，不暴露管理后台）
   handle_path /u/script.js {
     rewrite * /script.js
+    header Cache-Control "public, max-age=86400"
     reverse_proxy umami:3000
   }
 
@@ -25,6 +39,36 @@
     }
     rewrite * /api/send
     reverse_proxy umami:3000
+  }
+
+  # Next.js 静态产物强缓存 & 图片缓存（缓解 3M 带宽压力）
+  @next_static path /_next/static/*
+  header @next_static Cache-Control "public, max-age=31536000, immutable"
+
+  @public_assets path /images/* /favicon.ico /icon.svg
+  header @public_assets Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
+
+  # 写入接口请求体上限保护
+  @feedback_write_api {
+    method POST
+    path /api/feedback
+  }
+  handle @feedback_write_api {
+    request_body {
+      max_size 12MB
+    }
+    reverse_proxy app-prod:3000
+  }
+
+  @game_record_write_api {
+    method POST
+    path /api/games/records
+  }
+  handle @game_record_write_api {
+    request_body {
+      max_size 32KB
+    }
+    reverse_proxy app-prod:3000
   }
 
   reverse_proxy app-prod:3000
