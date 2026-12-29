@@ -41,7 +41,7 @@ chmod 600 .env.infra .env.prod .env.staging
    ```
 
 ## 4. 配置 GitHub Actions CI/CD（全自动构建与发版）
-在阿里云开通 **容器镜像服务 ACR（个人版免费）**，在杭州地域创建命名空间和 `pp-baseball` 仓库。
+在阿里云开通 **容器镜像服务 ACR（个人版免费）**，在杭州地域创建命名空间和 `ppbaseball` 仓库。
 
 在 GitHub 仓库 → **Settings → Secrets and variables → Actions**：
 

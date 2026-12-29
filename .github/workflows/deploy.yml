@@ -97,8 +97,8 @@ jobs:
           context: .
           push: true
           tags: |
-            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/pp-baseball:${{ steps.target.outputs.env }}-${{ steps.target.outputs.sha }}
-            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/pp-baseball:${{ steps.target.outputs.env }}-latest
+            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/ppbaseball:${{ steps.target.outputs.env }}-${{ steps.target.outputs.sha }}
+            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/ppbaseball:${{ steps.target.outputs.env }}-latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
@@ -120,4 +120,4 @@ jobs:
             echo "${{ secrets.ACR_PASSWORD }}" | docker login "${{ secrets.ACR_REGISTRY }}" -u "${{ secrets.ACR_USERNAME }}" --password-stdin
             bash /opt/ppbaseball/deploy/deploy-on-ecs.sh \
               "${{ steps.target.outputs.env }}" \
-              "${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/pp-baseball:${{ steps.target.outputs.env }}-${{ steps.target.outputs.sha }}"
+              "${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/ppbaseball:${{ steps.target.outputs.env }}-${{ steps.target.outputs.sha }}"
